@@ -10,6 +10,7 @@ import {
 } from "@/components/site/SiteLayout";
 import bouquetRose from "@/assets/products/bouquets/product-bouquet-rose.png";
 import flowersEmpty from "@/assets/flowers-empty.jpg";
+import { CatalogStatus } from "@/components/site/Discovery";
 import { useProducts } from "@/lib/cms-products";
 
 export const Route = createFileRoute("/flowers")({
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/flowers")({
 });
 
 function FlowersPage() {
-  const { products } = useProducts();
+  const { products, loading, error } = useProducts();
   const cmsFlowers = products.filter((p) => p.type === "bouquet");
   const displayFlowers = cmsFlowers.map((p) => ({
     id: p.id,
@@ -56,7 +57,9 @@ function FlowersPage() {
         title="Crochet flowers"
         description="All prices include basic wrapping and ribbon. Want a flower that isn't listed? Send a photo and I'll see if I can make it."
       />
-      {displayFlowers.length > 0 ? (
+      {loading || error ? (
+        <CatalogStatus />
+      ) : displayFlowers.length > 0 ? (
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-16 sm:grid-cols-2 lg:grid-cols-3">
           {displayFlowers.map((flower) => (
             <PriceCard key={flower.id || flower.name} {...flower} />

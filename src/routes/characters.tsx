@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Heart, Instagram, Sparkles } from "lucide-react";
 
 import {
@@ -10,10 +10,13 @@ import {
 } from "@/components/site/SiteLayout";
 import whiteBearPink from "@/assets/products/plushies/product-white-bear-pink-overalls.png";
 import catPlush from "@/assets/products/categories/cat-plush.jpg";
+import { CatalogStatus } from "@/components/site/Discovery";
 import { useProducts } from "@/lib/cms-products";
 
 export const Route = createFileRoute("/characters")({
   component: CharactersPage,
+  validateSearch: (search: Record<string, unknown>): { type?: "plushie" | "keychain" } =>
+    search["type"] === "plushie" || search["type"] === "keychain" ? { type: search["type"] } : {},
   head: () => ({
     meta: [
       { title: "Characters & Plushies Pricelist — Inventive Queen" },
@@ -36,8 +39,11 @@ export const Route = createFileRoute("/characters")({
 });
 
 function CharactersPage() {
-  const { products } = useProducts();
-  const cmsCharacters = products.filter((p) => p.type === "plushie" || p.type === "keychain");
+  const { products, loading, error } = useProducts();
+  const { type } = Route.useSearch();
+  const cmsCharacters = products.filter((p) =>
+    type ? p.type === type : p.type === "plushie" || p.type === "keychain",
+  );
   const displayItems = cmsCharacters.map((p) => ({
     id: p.id,
     name: p.name,
@@ -53,10 +59,27 @@ function CharactersPage() {
       <PageHeader
         eyebrow="Custom Plushies & Mascots"
         icon={<Heart className="size-3.5 text-rose-500 fill-rose-200" />}
-        title="Characters & plushies"
-        description="For crochet pieces other than the human doll style — animals, mascots, characters, anything you can send me a photo of."
+        title={type === "keychain" ? "Crochet keychains" : "Characters & plushies"}
+        description={
+          type === "keychain"
+            ? "Choose a pocket-sized charm for a bag or a set of keys. Send a photo to personalise yours."
+            : "Turn a favourite animal, character or mascot into a soft crochet companion."
+        }
       />
-      {displayItems.length > 0 ? (
+      <nav aria-label="Character type" className="filter-row mt-6 justify-center">
+        <Link to="/characters" search={{}} activeOptions={{ exact: true }}>
+          All
+        </Link>
+        <Link to="/characters" search={{ type: "plushie" }} activeOptions={{ exact: true }}>
+          Plushies
+        </Link>
+        <Link to="/characters" search={{ type: "keychain" }} activeOptions={{ exact: true }}>
+          Keychains
+        </Link>
+      </nav>
+      {loading || error ? (
+        <CatalogStatus />
+      ) : displayItems.length > 0 ? (
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-16 sm:grid-cols-2 lg:grid-cols-3">
           {displayItems.map((item) => (
             <PriceCard key={item.id || item.name} {...item} />
@@ -77,7 +100,7 @@ function CharactersPage() {
               </div>
             </div>
             <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-lilac-deep">
-              Plushies & Characters Coming Soon
+              {type === "keychain" ? "Custom keychains" : "Custom plushies & characters"}
             </h2>
             <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
               Our atelier is crafting custom amigurumi animals, cute mascots, and character
@@ -91,7 +114,7 @@ function CharactersPage() {
                 className="clay-primary liquid-btn inline-flex items-center gap-2 rounded-full px-6 py-3 font-bold text-sm shadow-md"
               >
                 <Instagram className="size-4" />
-                Order Custom Plushie on Instagram →
+                Request a design on Instagram →
               </a>
             </div>
           </div>

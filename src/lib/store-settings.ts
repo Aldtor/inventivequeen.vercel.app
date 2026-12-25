@@ -14,8 +14,8 @@ export interface StoreSettings {
 }
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
-  announcementBadge: "Limited Slots",
-  announcementText: "Online Checkout with Razorpay is OPEN! Custom crochet made to order.",
+  announcementBadge: "",
+  announcementText: "Made to order with love · Shipping across India",
   announcementLink: "/how-to-order",
   announcementLinkLabel: "How to order →",
   isStoreOpen: true,
@@ -75,7 +75,7 @@ export function useStoreSettings(): {
   updateSettings: (patch: Partial<StoreSettings>) => void;
   resetSettings: () => void;
 } {
-  const [settings, setSettings] = useState<StoreSettings>(() => getStoreSettings());
+  const [settings, setSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
 
   useEffect(() => {
     // Initial fetch from localStorage

@@ -30,6 +30,7 @@ import { toast } from "sonner";
 
 import { INSTAGRAM_URL, SiteLayout } from "@/components/site/SiteLayout";
 import type { Product, ProductType } from "@/lib/products";
+import { CatalogStatus } from "@/components/site/Discovery";
 import { useProducts } from "@/lib/cms-products";
 import { addToCart, parsePrice } from "@/lib/cart";
 import { useReviews } from "@/lib/cms-reviews";
@@ -83,7 +84,7 @@ const CATEGORY_META: Record<
 function ProductDetailsPage() {
   const { productId } = Route.useParams();
   const navigate = useNavigate();
-  const { products: cmsProducts } = useProducts();
+  const { products: cmsProducts, loading, error } = useProducts();
 
   // Products from CMS
   const allProducts = cmsProducts;
@@ -298,6 +299,13 @@ function ProductDetailsPage() {
     toast.info("Opening @inventivequeen on Instagram...");
     window.open(INSTAGRAM_URL, "_blank");
   };
+
+  if (!product && (loading || error))
+    return (
+      <SiteLayout>
+        <CatalogStatus />
+      </SiteLayout>
+    );
 
   // 404 State if product wasn't found
   if (!product) {

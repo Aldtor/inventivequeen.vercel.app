@@ -3,23 +3,17 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
-  ChevronRight,
   Crown,
-  Flower2,
-  Heart,
-  Home,
   Instagram,
   LogOut,
   Mail,
   Menu,
-  Package,
+  Search,
   ShoppingBag,
   Sparkles,
-  User as UserIcon,
-  X,
+  User,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,27 +24,25 @@ import logo from "@/assets/logo.png";
 import { addToCart, getCartCount, parsePrice } from "@/lib/cart";
 import { useAuth } from "@/lib/auth";
 import { useStoreSettings } from "@/lib/store-settings";
-
 import { CookieConsent } from "./CookieConsent";
-
-export const INSTAGRAM_URL = "https://www.instagram.com/inventivequeen";
+import { collections, INSTAGRAM_URL } from "@/lib/collections";
+import { ShopSearch, QueenieGuide } from "./Discovery";
+export { INSTAGRAM_URL };
 
 const MAIN_NAV = [
   { to: "/", label: "Home" },
   { to: "/dolls", label: "Dolls" },
-  { to: "/characters", label: "Characters" },
+  { to: "/characters", label: "Plushies & keychains" },
   { to: "/flowers", label: "Flowers" },
-  { to: "/orders", label: "My Orders" },
+  { to: "/orders", label: "My orders" },
 ] as const;
-
 const MORE_NAV = [
-  { to: "/how-to-order", label: "How to Order" },
+  { to: "/how-to-order", label: "How to order" },
   { to: "/reviews", label: "Reviews" },
-  { to: "/about", label: "About Atelier" },
+  { to: "/about", label: "Our story" },
   { to: "/faq", label: "FAQ" },
-  { to: "/contact", label: "Contact Us" },
+  { to: "/contact", label: "Contact" },
 ] as const;
-
 const LEGAL_NAV = [
   { to: "/terms", label: "Terms & Conditions" },
   { to: "/privacy", label: "Privacy Policy" },
@@ -58,395 +50,192 @@ const LEGAL_NAV = [
   { to: "/cookies", label: "Cookie Policy" },
 ] as const;
 
-function MoreMenu({ className = "" }: { className?: string }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        className={`group inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-muted-foreground transition-colors outline-none hover:text-lilac-deep data-[state=open]:text-lilac-deep ${className}`}
-      >
-        More
-        <ChevronDown className="size-4 transition-transform duration-300 group-data-[state=open]:rotate-180" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        sideOffset={10}
-        className="liquid-glass w-52 rounded-2xl border-0 p-2"
-      >
-        {MORE_NAV.map((item) => (
-          <DropdownMenuItem key={item.to} asChild className="rounded-xl">
-            <Link
-              to={item.to}
-              className="w-full cursor-pointer px-3 py-2 text-sm font-semibold text-lilac-deep"
-            >
-              {item.label}
-            </Link>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 function AnnouncementBar() {
   const { settings } = useStoreSettings();
-  const ctaLabel = (settings.announcementLinkLabel || "How to order").replace(/[→\->]/g, "").trim();
-
+  if (!settings.announcementText && !settings.announcementBadge) return null;
   return (
-    <div className="relative overflow-hidden bg-gradient-to-r from-[#3e174b] via-[#541e65] to-[#3e174b] text-white border-b border-amber-300/25 shadow-[0_2px_14px_rgba(40,10,50,0.3)]">
-      {/* Ethereal ambient light pulse */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/[0.08] to-transparent animate-pulse" />
-
-      <div className="relative mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-3 sm:px-4 py-1.5 sm:py-2 text-center text-xs sm:text-[13px]">
-        {/* Left Decorative Sparkle */}
-        <Sparkles className="size-3 text-amber-300/50 hidden md:inline-block animate-pulse shrink-0" />
-
-        {/* Royal Jeweled Badge */}
-        {settings.announcementBadge && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-gradient-to-r from-amber-400/20 via-amber-300/15 to-amber-500/20 px-2 py-0.5 text-[9.5px] sm:text-[11px] font-black tracking-wider uppercase text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.2)] backdrop-blur-md shrink-0">
-            <Sparkles className="size-2 text-amber-300 fill-amber-300" />
-            <span>{settings.announcementBadge.replace(/[^\w\s-]/g, "").trim()}</span>
-          </span>
-        )}
-
-        {/* Message with Glowing Crown */}
-        <span className="inline-flex items-center gap-1.5 font-medium text-white/95 drop-shadow-xs text-xs sm:text-[13px]">
-          <Crown className="size-3 sm:size-3.5 text-amber-300 fill-amber-300/60 drop-shadow-[0_1px_4px_rgba(251,191,36,0.6)] inline shrink-0" />
-          <span className="leading-snug">
-            {settings.announcementText.replace(/[^\w\s!?,.()'-]/g, "").trim()}
-          </span>
-        </span>
-
-        {/* CTA Micro-Pill */}
-        {settings.announcementLink && (
-          <Link
-            to={settings.announcementLink}
-            className="group/cta inline-flex items-center gap-1 rounded-full border border-white/30 bg-white/15 px-2.5 py-0.5 text-[10.5px] sm:text-xs font-bold text-white shadow-xs backdrop-blur-sm transition-all duration-200 hover:bg-white/25 hover:border-white/50 hover:shadow-[0_0_10px_rgba(255,255,255,0.3)] hover:scale-105 shrink-0"
-          >
-            <span>{ctaLabel}</span>
-            <ArrowRight className="size-3 transition-transform duration-200 group-hover/cta:translate-x-0.5" />
-          </Link>
-        )}
-
-        {/* Right Decorative Sparkle */}
-        <Sparkles className="size-3 text-amber-300/50 hidden md:inline-block animate-pulse shrink-0" />
-      </div>
+    <div className="announcement">
+      <Sparkles size={14} aria-hidden />
+      {settings.announcementBadge && <strong>{settings.announcementBadge}</strong>}
+      <span>{settings.announcementText}</span>
+      {settings.announcementLink && (
+        <Link to={settings.announcementLink}>
+          {settings.announcementLinkLabel.replace(/→/g, "")} <ArrowRight size={14} />
+        </Link>
+      )}
+      <Sparkles size={14} aria-hidden />
     </div>
   );
 }
 
+function Brand() {
+  return (
+    <Link to="/" className="brand">
+      <svg
+        viewBox="0 0 52 55"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <g transform="rotate(-14 22 10)">
+          <path fill="#ffdc94" d="M12 4l7 4 4-7 4 7 7-4-3 10H15z" />
+        </g>
+        <circle cx="22" cy="33" r="17.5" fill="#e4d1fc" />
+        <path d="M8 43q8-17 28-20M5 37q7-14 26-19M6 27q7-8 16-11M12 47q4-13 15-20m-10 23q2-9 9-16m-4 16q2-6 6-10m6 5q-7-6-8-18m12 13q-5-6-6-15m-3 24q5 4 12 0t9-3" />
+      </svg>
+      <span>Inventive Queen</span>
+    </Link>
+  );
+}
+
 function Header() {
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [cartCount, setCartCount] = useState(0);
   const { user, profile, isAdmin, signOut } = useAuth();
-
   useEffect(() => {
-    setCartCount(getCartCount());
-    const handler = () => setCartCount(getCartCount());
-    window.addEventListener("cart-updated", handler);
-    return () => window.removeEventListener("cart-updated", handler);
+    const update = () => setCartCount(getCartCount());
+    update();
+    window.addEventListener("cart-updated", update);
+    window.addEventListener("storage", update);
+    return () => {
+      window.removeEventListener("cart-updated", update);
+      window.removeEventListener("storage", update);
+    };
   }, []);
-
+  const accountLinks = (
+    <>
+      {user ? (
+        <DropdownMenuItem asChild>
+          <Link to="/profile">My profile</Link>
+        </DropdownMenuItem>
+      ) : (
+        <DropdownMenuItem asChild>
+          <Link to="/login">Sign in</Link>
+        </DropdownMenuItem>
+      )}
+      <DropdownMenuItem asChild>
+        <Link to="/orders">My orders</Link>
+      </DropdownMenuItem>
+      {isAdmin && (
+        <DropdownMenuItem asChild>
+          <Link to="/admin" search={{ tab: "overview" }}>
+            Store dashboard
+          </Link>
+        </DropdownMenuItem>
+      )}
+      {user && (
+        <DropdownMenuItem onSelect={() => void signOut()}>
+          <LogOut />
+          Sign out
+        </DropdownMenuItem>
+      )}
+    </>
+  );
+  const shopLinks = collections.map((c) => (
+    <DropdownMenuItem key={c.type} asChild>
+      <Link to={c.to} search={c.to === "/characters" ? { type: c.type } : {}}>
+        <img src={c.image} alt="" className="size-9 rounded-xl object-cover" />
+        {c.title}
+      </Link>
+    </DropdownMenuItem>
+  ));
   return (
-    <header className="sticky top-0 z-40">
-      <div className="glass border-x-0 border-t-0">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-4 px-3.5 sm:px-6 py-2.5 sm:py-3">
-          {/* Left Zone: Brand Logo & Online Status */}
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <Link to="/" className="group flex shrink-0 items-center gap-2.5 sm:gap-3">
-              <div className="relative size-10 sm:size-12 shrink-0 rounded-full p-[2px] bg-gradient-to-br from-lilac via-pink-200 to-primary shadow-sm ring-1 ring-white/60 transition-all duration-300 group-hover:scale-105 group-hover:shadow-md group-hover:ring-primary/30">
-                <div className="size-full rounded-full overflow-hidden bg-[#F6EBF2] flex items-center justify-center">
-                  <img
-                    src={logo}
-                    alt="Inventive Queen"
-                    width={52}
-                    height={52}
-                    className="size-full object-cover object-[50%_46%] scale-[1.28] transition-transform duration-300 group-hover:scale-[1.38]"
-                  />
-                </div>
-              </div>
-              <div className="flex flex-col justify-center">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-display text-[17px] sm:text-[22px] font-black tracking-tight text-lilac-deep leading-none whitespace-nowrap transition-colors group-hover:text-primary">
-                    Inventive Queen
-                  </span>
-                  <Crown className="size-3 sm:size-3.5 text-amber-500 fill-amber-300 drop-shadow-sm transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110 shrink-0" />
-                </div>
-                <div className="flex items-center gap-1.5 mt-0.5 sm:mt-1">
-                  <span className="text-[9px] sm:text-[10px] font-extrabold tracking-[0.16em] sm:tracking-[0.2em] text-primary/85 uppercase leading-none whitespace-nowrap">
-                    Handmade Atelier
-                  </span>
-                  <span className="size-1 rounded-full bg-lilac/70 hidden sm:inline-block" />
-                  <span className="text-[9.5px] font-semibold text-muted-foreground hidden sm:inline-block whitespace-nowrap">
-                    Crochet &amp; Keepsakes
-                  </span>
-                </div>
-              </div>
-            </Link>
-
-            <span className="hidden xl:inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-full border border-emerald-300/70 bg-gradient-to-r from-emerald-50/90 to-teal-50/90 backdrop-blur-md px-3 py-1 text-[11px] font-bold text-emerald-800 shadow-sm">
-              <span className="relative flex size-2 shrink-0">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-              </span>
-              <span>Online Store</span>
-            </span>
-          </div>
-
-          {/* Center Zone: Centered Navigation Links (Desktop) */}
-          <nav className="hidden lg:flex flex-1 items-center justify-center gap-1 px-4">
-            {MAIN_NAV.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                activeOptions={{ exact: item.to === "/" }}
-                activeProps={{ className: "glass text-lilac-deep" }}
-                className="rounded-full px-3.5 py-2 text-sm font-semibold text-muted-foreground transition-all hover:text-lilac-deep hover:bg-white/30 whitespace-nowrap"
-              >
-                {item.label}
-              </Link>
-            ))}
-            <MoreMenu />
-          </nav>
-
-          {/* Right Zone: Basket & User Controls */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 ml-auto lg:ml-0">
-            {/* Basket Button */}
-            <Link
-              to="/checkout"
-              className="clay-primary liquid-btn inline-flex items-center gap-1.5 sm:gap-2 rounded-full px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold shadow-md hover:scale-105 active:scale-95 transition-transform"
-            >
-              <ShoppingBag className="size-4 shrink-0" />
-              <span className="hidden xs:inline">Basket</span>
-              <span className="flex size-5 items-center justify-center rounded-full bg-white text-[11px] sm:text-xs font-black text-lilac-deep">
-                {cartCount}
-              </span>
-            </Link>
-
-            {/* Desktop Auth Button */}
-            {user ? (
-              <div className="hidden sm:flex items-center gap-1.5">
-                {isAdmin && (
-                  <Link
-                    to="/admin"
-                    search={{ tab: "overview" }}
-                    className="bg-amber-100/90 text-amber-900 border border-amber-300/80 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black hover:bg-amber-200 transition-colors shadow-sm"
-                  >
-                    <Crown className="size-3.5 text-amber-700" /> CMS
-                  </Link>
-                )}
-                <Link
-                  to="/profile"
-                  className="clay inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold text-lilac-deep hover:bg-white/40 transition-all hover:scale-105"
-                  title="Royal Account Profile & Settings"
-                >
-                  <UserIcon className="size-3.5" />
-                  <span className="max-w-[100px] truncate">
-                    {profile?.full_name || user.email?.split("@")[0] || "Account"}
-                  </span>
-                </Link>
-                <button
-                  onClick={() => signOut()}
-                  className="rounded-full p-2 text-muted-foreground hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
-                  title="Sign Out"
-                >
-                  <LogOut className="size-4" />
-                </button>
-              </div>
-            ) : (
-              <Link
-                to="/login"
-                className="clay hidden sm:inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold text-lilac-deep hover:bg-white/40 transition-colors"
-              >
-                <UserIcon className="size-3.5" /> Sign In
-              </Link>
-            )}
-
-            {/* Mobile menu toggle button */}
-            <button
-              onClick={() => setMobileOpen(!mobileOpen)}
-              className="inline-flex size-11 items-center justify-center rounded-full text-lilac-deep lg:hidden hover:bg-white/40 active:bg-white/60 transition-colors cursor-pointer"
-              aria-label="Toggle mobile menu"
-            >
-              {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+    <header className="shop-header">
+      <div
+        className="shop-bar frost"
+        onPointerMove={(event) => {
+          if (event.pointerType !== "mouse") return;
+          const bar = event.currentTarget;
+          bar.style.setProperty(
+            "--light-x",
+            event.clientX - bar.getBoundingClientRect().left + "px",
+          );
+        }}
+      >
+        <Brand />
+        <nav aria-label="Main navigation">
+          <Link to="/" activeOptions={{ exact: true }}>
+            Home
+          </Link>
+          <DropdownMenu>
+            <DropdownMenuTrigger>
+              Shop <ChevronDown size={15} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="shop-dropdown frost" sideOffset={12}>
+              {shopLinks}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Link to="/how-to-order">How to order</Link>
+          <Link to="/reviews">Reviews</Link>
+          <DropdownMenu>
+            <DropdownMenuTrigger>
+              More <ChevronDown size={15} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="shop-dropdown frost" sideOffset={12}>
+              {MORE_NAV.slice(2).map((item) => (
+                <DropdownMenuItem asChild key={item.to}>
+                  <Link to={item.to}>{item.label}</Link>
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuItem asChild>
+                <Link to="/orders">My orders</Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </nav>
+        <div className="shop-actions">
+          <ShopSearch>
+            <button aria-label="Search shop">
+              <Search />
             </button>
-          </div>
-        </div>
-
-        {/* Deluxe Mobile Navigation Drawer */}
-        <div
-          className={`transition-all duration-300 ease-in-out lg:hidden border-t border-white/40 overscroll-contain ${
-            mobileOpen
-              ? "max-h-[82vh] overflow-y-auto opacity-100 py-3 px-3.5 no-scrollbar"
-              : "max-h-0 overflow-hidden opacity-0 py-0 px-3.5 border-t-0"
-          }`}
-        >
-          <div className="space-y-4 pb-2">
-            {/* Patron Account Card */}
-            {user ? (
-              <div className="flex items-center justify-between rounded-2xl bg-white/75 p-3 border border-white/80 shadow-xs">
-                <Link
-                  to="/profile"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2.5 min-w-0"
-                >
-                  <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-lilac to-primary text-white font-black text-xs shadow-xs">
-                    {(profile?.full_name || user.email || "U")[0].toUpperCase()}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <p className="font-display font-bold text-xs text-lilac-deep truncate">
-                        {profile?.full_name || user.email?.split("@")[0]}
-                      </p>
-                      <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[8.5px] font-black text-amber-800 uppercase tracking-wide">
-                        Patron
-                      </span>
-                    </div>
-                    <p className="text-[10.5px] text-muted-foreground truncate">{user.email}</p>
-                  </div>
-                </Link>
-
-                <div className="flex items-center gap-1 shrink-0">
-                  {isAdmin && (
-                    <Link
-                      to="/admin"
-                      search={{ tab: "overview" }}
-                      onClick={() => setMobileOpen(false)}
-                      className="rounded-full bg-amber-100 text-amber-900 border border-amber-300/80 px-2.5 py-1 text-[10.5px] font-black shadow-xs flex items-center gap-1"
-                    >
-                      <Crown className="size-3 text-amber-700" /> CMS
-                    </Link>
-                  )}
-                  <button
-                    onClick={() => {
-                      signOut();
-                      setMobileOpen(false);
-                    }}
-                    className="rounded-full p-1.5 text-muted-foreground hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                    title="Sign Out"
-                  >
-                    <LogOut className="size-4" />
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <Link
-                to="/login"
-                onClick={() => setMobileOpen(false)}
-                className="clay-primary liquid-btn flex items-center justify-center gap-2 rounded-2xl py-2.5 px-4 font-bold text-xs sm:text-sm shadow-md text-center"
-              >
-                <UserIcon className="size-3.5" />
-                <span>Sign In to Royal Account</span>
-              </Link>
-            )}
-
-            {/* Atelier Collections Grid */}
-            <div>
-              <p className="px-1 text-[10.5px] font-extrabold uppercase tracking-wider text-primary/80 mb-2 flex items-center gap-1">
-                <Crown className="size-3 text-amber-500 fill-amber-300" />
-                <span>Atelier Collections</span>
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                <Link
-                  to="/dolls"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex flex-col p-2.5 rounded-2xl bg-white/60 hover:bg-white border border-white/70 shadow-xs transition-all active:scale-95"
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <Crown className="size-3.5 text-amber-600" />
-                    <ChevronRight className="size-3 text-muted-foreground" />
-                  </div>
-                  <span className="font-display font-bold text-xs text-lilac-deep">
-                    Crochet Dolls
-                  </span>
-                  <span className="text-[10px] text-muted-foreground">Bespoke amigurumi</span>
-                </Link>
-
-                <Link
-                  to="/characters"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex flex-col p-2.5 rounded-2xl bg-white/60 hover:bg-white border border-white/70 shadow-xs transition-all active:scale-95"
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <Heart className="size-3.5 text-rose-500" />
-                    <ChevronRight className="size-3 text-muted-foreground" />
-                  </div>
-                  <span className="font-display font-bold text-xs text-lilac-deep">Characters</span>
-                  <span className="text-[10px] text-muted-foreground">Plushies &amp; charms</span>
-                </Link>
-
-                <Link
-                  to="/flowers"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex flex-col p-2.5 rounded-2xl bg-white/60 hover:bg-white border border-white/70 shadow-xs transition-all active:scale-95"
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <Flower2 className="size-3.5 text-purple-600" />
-                    <ChevronRight className="size-3 text-muted-foreground" />
-                  </div>
-                  <span className="font-display font-bold text-xs text-lilac-deep">
-                    Forever Flowers
-                  </span>
-                  <span className="text-[10px] text-muted-foreground">Never-wilt bouquets</span>
-                </Link>
-
-                <Link
-                  to="/orders"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex flex-col p-2.5 rounded-2xl bg-white/60 hover:bg-white border border-white/70 shadow-xs transition-all active:scale-95"
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <Package className="size-3.5 text-emerald-600" />
-                    <ChevronRight className="size-3 text-muted-foreground" />
-                  </div>
-                  <span className="font-display font-bold text-xs text-lilac-deep">My Orders</span>
-                  <span className="text-[10px] text-muted-foreground">Track order status</span>
-                </Link>
-              </div>
-            </div>
-
-            {/* Atelier Guide & Information Links */}
-            <div>
-              <p className="px-1 text-[10.5px] font-extrabold uppercase tracking-wider text-primary/80 mb-1.5 flex items-center gap-1">
-                <Sparkles className="size-3 text-amber-500" />
-                <span>Atelier Guide &amp; Info</span>
-              </p>
-              <div className="rounded-2xl bg-white/50 border border-white/60 divide-y divide-white/60 overflow-hidden">
-                {MORE_NAV.map((item) => (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setMobileOpen(false)}
-                    className="flex items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-lilac-deep hover:bg-white/60 transition-colors"
-                  >
-                    <span>{item.label}</span>
-                    <ChevronRight className="size-3 text-muted-foreground/70" />
-                  </Link>
-                ))}
-              </div>
-            </div>
-
-            {/* Quick Contact & Instagram */}
-            <div className="pt-1 pb-1">
-              <a
-                href={INSTAGRAM_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="clay w-full inline-flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold text-lilac-deep hover:bg-white/50"
-              >
-                <Instagram className="size-4 text-pink-600" />
-                <span>Connect on Instagram @inventivequeen</span>
-              </a>
-            </div>
-          </div>
+          </ShopSearch>
+          <DropdownMenu>
+            <DropdownMenuTrigger className="account" aria-label="Account">
+              <User />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="shop-dropdown frost" sideOffset={14}>
+              {user && (
+                <p className="truncate px-3 py-2 text-sm font-bold">
+                  {profile?.full_name || user.email}
+                </p>
+              )}
+              {accountLinks}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Link to="/checkout" aria-label={`Basket, ${cartCount} items`}>
+            <ShoppingBag />
+            <span key={cartCount}>{cartCount}</span>
+          </Link>
+          <DropdownMenu>
+            <DropdownMenuTrigger className="mobile-nav" aria-label="Menu">
+              <Menu />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              sideOffset={14}
+              className="shop-dropdown mobile-dropdown frost"
+            >
+              {shopLinks}
+              <hr />
+              {MORE_NAV.map((item) => (
+                <DropdownMenuItem asChild key={item.to}>
+                  <Link to={item.to}>{item.label}</Link>
+                </DropdownMenuItem>
+              ))}
+              <hr />
+              {accountLinks}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
     </header>
   );
 }
-
 function Footer() {
   return (
-    <footer className="aurora-rich mt-24 border-t border-white/50">
+    <footer className="shop-footer mt-20 border-t">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
         <div className="sm:col-span-2 md:col-span-3 lg:col-span-1">
           <div className="flex items-center gap-3">
@@ -460,7 +249,7 @@ function Footer() {
                 className="size-12 rounded-full object-cover"
               />
             </span>
-            <span className="sheen-text font-display text-lg font-bold">Inventive Queen</span>
+            <span className="shop-serif text-lg font-bold">Inventive Queen</span>
           </div>
           <p className="mt-4 max-w-xs text-sm text-muted-foreground">
             Handmade crochet dolls, plushies and flowers that never wilt — every piece made to
@@ -468,7 +257,7 @@ function Footer() {
           </p>
         </div>
         <div>
-          <h3 className="text-sm font-bold tracking-wide uppercase">Pricelists</h3>
+          <h3 className="text-sm font-bold tracking-wide uppercase">Shop</h3>
           <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
             {MAIN_NAV.slice(1).map((item) => (
               <li key={item.to}>
@@ -549,7 +338,7 @@ function Footer() {
 
 export function SiteLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen">
+    <div className="storefront min-h-screen">
       <AnnouncementBar />
       <Header />
       <main>{children}</main>
@@ -571,24 +360,12 @@ export function PageHeader({
   icon?: ReactNode;
 }) {
   return (
-    <section className="aurora-rich sparkle-field relative overflow-hidden border-b border-white/50">
-      <div className="dotted-bg absolute inset-0 opacity-40" />
-      <div
-        className="blob pointer-events-none absolute -top-20 -left-20 size-72 bg-primary/40"
-        aria-hidden
-      />
-      <div
-        className="blob pointer-events-none absolute top-10 -right-16 size-60 bg-lilac/50"
-        aria-hidden
-      />
-      <div className="relative mx-auto max-w-3xl px-4 py-12 sm:py-20 text-center">
-        <span className="inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/70 px-4 py-1.5 sm:px-5 sm:py-2 text-xs font-black tracking-[0.18em] text-lilac-deep uppercase shadow-md shadow-lilac/10 backdrop-blur-md transition-transform hover:scale-105">
-          {icon ?? <Sparkles className="size-3.5 text-amber-500 fill-amber-300" />}
-          <span>{eyebrow}</span>
-        </span>
-        <h1 className="sheen-text mt-4 sm:mt-5 text-3xl font-extrabold sm:text-5xl">{title}</h1>
-        <p className="mt-3 sm:mt-4 text-sm sm:text-base text-muted-foreground">{description}</p>
+    <section className="page-intro">
+      <div className="kicker">
+        {icon ?? <Sparkles size={16} />} {eyebrow}
       </div>
+      <h1>{title}</h1>
+      <p>{description}</p>
     </section>
   );
 }
@@ -734,26 +511,18 @@ export function PriceCard({
 export function OrderCta({ title, text }: { title: string; text: string }) {
   return (
     <section className="mx-auto mt-20 max-w-3xl px-4 text-center">
-      <div className="liquid-glass sparkle-field relative overflow-hidden rounded-4xl px-6 py-14">
-        <div className="blob absolute -top-16 -left-10 size-56 bg-lilac" />
-        <div className="blob absolute -right-10 -bottom-16 size-56 bg-primary/60" />
-        <div className="relative z-10">
-          <h2 className="sheen-text text-3xl font-extrabold">{title}</h2>
-          <p className="mt-3 text-muted-foreground">{text}</p>
-          <div className="mt-7 flex flex-wrap justify-center gap-3">
-            <Link
-              to="/checkout"
-              className="clay-primary liquid-btn inline-flex items-center gap-2 rounded-full px-6 py-3 font-bold"
-            >
-              <ShoppingBag className="size-4" /> Go to Checkout
-            </Link>
-            <Link
-              to="/how-to-order"
-              className="clay inline-flex items-center rounded-full px-6 py-3 font-bold text-lilac-deep"
-            >
-              How ordering works →
-            </Link>
-          </div>
+      <div className="rounded-4xl bg-secondary/60 px-5 py-12">
+        <h2 className="shop-serif text-3xl">{title}</h2>
+        <p className="mt-3 text-muted-foreground">{text}</p>
+        <div className="mt-7 flex flex-wrap justify-center gap-3">
+          <QueenieGuide>
+            <button className="pill violet">
+              <Sparkles /> Custom order
+            </button>
+          </QueenieGuide>
+          <Link to="/how-to-order" className="pill frost">
+            How to order <ArrowRight />
+          </Link>
         </div>
       </div>
     </section>

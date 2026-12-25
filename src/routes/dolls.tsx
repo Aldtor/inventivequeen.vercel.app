@@ -10,6 +10,7 @@ import {
 } from "@/components/site/SiteLayout";
 import dollsImg from "@/assets/dolls.jpg";
 import dollEmpty from "@/assets/doll-empty.jpg";
+import { CatalogStatus } from "@/components/site/Discovery";
 import { useProducts } from "@/lib/cms-products";
 
 export const Route = createFileRoute("/dolls")({
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/dolls")({
 });
 
 function DollsPage() {
-  const { products } = useProducts();
+  const { products, loading, error } = useProducts();
   const cmsDolls = products.filter((p) => p.type === "doll");
   const displayDolls = cmsDolls.map((p) => ({
     id: p.id,
@@ -56,7 +57,9 @@ function DollsPage() {
         title="Crochet dolls"
         description="These are sample designs — all are customizable. Highly detailed dolls may need a small extra fee, just message me."
       />
-      {displayDolls.length > 0 ? (
+      {loading || error ? (
+        <CatalogStatus />
+      ) : displayDolls.length > 0 ? (
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-16 sm:grid-cols-2 lg:grid-cols-3">
           {displayDolls.map((doll) => (
             <PriceCard key={doll.id || doll.name} {...doll} />

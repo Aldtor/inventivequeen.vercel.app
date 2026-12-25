@@ -412,9 +412,7 @@ function AdminPage() {
         <div className="size-12 rounded-2xl bg-lilac-deep/10 text-lilac-deep flex items-center justify-center mb-4 text-xl">
           <Crown className="size-6 animate-pulse text-lilac-deep" />
         </div>
-        <h2 className="font-display font-bold text-lg text-slate-800">
-          Verifying Royal Credentials...
-        </h2>
+        <h2 className="font-display font-bold text-lg text-slate-800">Checking access…</h2>
         <p className="text-xs text-slate-500 mt-1">Checking atelier administrative access levels</p>
       </div>
     );
@@ -427,12 +425,9 @@ function AdminPage() {
           <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-lilac-deep/10 text-lilac-deep">
             <Crown className="size-7 text-lilac-deep" />
           </div>
-          <h2 className="font-display text-xl font-black text-slate-800">
-            Atelier Administration Gate
-          </h2>
+          <h2 className="font-display text-xl font-black text-slate-800">Store dashboard</h2>
           <p className="mt-2 text-sm text-slate-500 leading-relaxed">
-            This portal is strictly reserved for Inventive Queen artisans and store administrators.
-            Please authenticate with your executive credentials.
+            Sign in with your Inventive Queen administrator account to manage the shop.
           </p>
           <div className="mt-6 flex flex-col gap-3">
             <Link
@@ -493,31 +488,29 @@ function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen flex bg-slate-50/70 text-foreground">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-slate-50 text-slate-900">
       {/* Sidebar */}
       <AdminSidebar activeTab={activeTab} onSelectTab={setTab} />
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
         {/* Top bar */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/60 bg-white/70 backdrop-blur-md px-6 py-3.5 shadow-sm">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b bg-white/85 backdrop-blur-md px-4 sm:px-6 py-3.5">
           <div className="flex items-center gap-3">
             <span className="flex size-7 items-center justify-center rounded-lg bg-lilac-deep text-white shadow-sm">
               <Crown className="size-4" />
             </span>
             <div>
               <h1 className="font-display text-base font-extrabold text-lilac-deep leading-tight">
-                Royal Atelier Administration
+                Store dashboard
               </h1>
-              <p className="text-[11px] text-muted-foreground">
-                Inventive Queen Store &amp; Content Management System
-              </p>
+              <p className="text-[11px] text-muted-foreground">Inventive Queen</p>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
             {user ? (
-              <span className="liquid-glass inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-lilac-deep">
+              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-lilac-deep">
                 <UserIcon className="size-3" /> {user.email}
               </span>
             ) : null}
@@ -547,7 +540,7 @@ function AdminPage() {
         )}
 
         {/* Content Body */}
-        <main className="flex-1 p-6 max-w-6xl space-y-6">
+        <main className="flex-1 p-3 sm:p-6 w-full max-w-7xl mx-auto space-y-6">
           {/* Auth Check */}
           {authLoading ? (
             <div className="py-24 text-center">
@@ -584,7 +577,7 @@ function AdminPage() {
               {activeTab === "overview" && (
                 <div className="space-y-6">
                   {/* KPI Stat Cards */}
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                     <StatCard
                       title="Total Revenue"
                       value={`₹${stats.totalRevenue.toLocaleString("en-IN")}`}
