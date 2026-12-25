@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
   Check,
@@ -236,8 +236,8 @@ function Header() {
 function Footer() {
   return (
     <footer className="shop-footer mt-20 border-t">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-        <div className="sm:col-span-2 md:col-span-3 lg:col-span-1">
+      <div className="mx-auto grid max-w-6xl gap-x-4 gap-y-8 px-4 py-10 grid-cols-2 md:grid-cols-4 lg:grid-cols-5">
+        <div className="col-span-2 md:col-span-4 lg:col-span-1">
           <div className="flex items-center gap-3">
             <span className="clay-soft rounded-full p-1">
               <img
@@ -310,8 +310,9 @@ function Footer() {
                 <Instagram className="size-4" /> @inventivequeen
               </a>
             </li>
-            <li className="inline-flex items-center gap-2">
-              <Mail className="size-4" /> hello@inventivequeen.com
+            <li className="flex items-center gap-2">
+              <Mail className="size-4 shrink-0" />{" "}
+              <a href="mailto:hello@inventivequeen.com">hello@inventivequeen.com</a>
             </li>
             <li className="inline-flex items-center gap-2">
               <Sparkles className="size-4" /> Ships nationwide
@@ -337,13 +338,19 @@ function Footer() {
 }
 
 export function SiteLayout({ children }: { children: ReactNode }) {
+  const page = useLocation({ select: (location) => location.pathname.split("/")[1] || "home" });
   return (
-    <div className="storefront min-h-screen">
+    <div className="storefront min-h-screen" data-page={page}>
+      <a href="#main-content" className="skip-link">
+        Skip to content
+      </a>
       <AnnouncementBar />
-      <Header />
-      <main>{children}</main>
-      <Footer />
       <CookieConsent />
+      <Header />
+      <main id="main-content" tabIndex={-1}>
+        {children}
+      </main>
+      <Footer />
     </div>
   );
 }
@@ -426,7 +433,7 @@ export function PriceCard({
   };
 
   return (
-    <article className="clay-glow group overflow-hidden img-hover-zoom flex flex-col justify-between transition-all duration-300 hover:shadow-xl relative rounded-[2rem]">
+    <article className="product-tile group overflow-hidden img-hover-zoom flex flex-col justify-between transition-all duration-300 hover:shadow-xl relative rounded-[2rem]">
       <Link
         to="/product/$productId"
         params={{ productId }}
@@ -473,7 +480,7 @@ export function PriceCard({
           </Link>
         </div>
 
-        <div className="pt-3 flex items-center gap-2">
+        <div className="product-buttons pt-3 flex items-center gap-2">
           <button
             type="button"
             onClick={handleBuyNow}

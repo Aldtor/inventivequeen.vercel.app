@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Crown, Instagram, Mail, MapPin, CheckCircle2, Sparkles, Send } from "lucide-react";
+import { Instagram, Mail, MapPin, CheckCircle2, Sparkles, Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -60,7 +60,7 @@ const CONTACT_METHODS = [
 ];
 
 function ContactPage() {
-  const [sent, setSent] = useState(false);
+  const [emailDraft, setEmailDraft] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [inquiryCode, setInquiryCode] = useState<string | null>(null);
   const [customerName, setCustomerName] = useState("");
@@ -81,6 +81,7 @@ function ContactPage() {
     setCustomerName(name);
     setIsSubmitting(true);
 
+    setEmailDraft("");
     try {
       if (isSupabaseConfigured) {
         const { data, error } = await supabase
@@ -95,22 +96,16 @@ function ContactPage() {
           .select("id")
           .single();
 
-        if (error) {
-          console.warn("Could not write inquiry to Supabase:", error.message);
-        } else if (data?.id) {
-          const code = `INQ-${data.id.slice(0, 8).toUpperCase()}`;
-          setInquiryCode(code);
-        }
+        if (error || !data?.id) throw new Error("Delivery unavailable");
+        setInquiryCode("INQ-" + data.id.slice(0, 8).toUpperCase());
+        toast.success("Message received");
+      } else {
+        throw new Error("Delivery unavailable");
       }
-
-      toast.success("Inquiry received by the atelier!");
-      setSent(true);
-    } catch (err) {
-      console.warn("Contact form fallback to mailto:", err);
+    } catch {
       const subject = encodeURIComponent(`Inventive Queen inquiry from ${name}`);
-      const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}`);
-      window.location.href = `mailto:hello@inventivequeen.com?subject=${subject}&body=${body}`;
-      setSent(true);
+      const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\n\n${message}`);
+      setEmailDraft(`mailto:hello@inventivequeen.com?subject=${subject}&body=${body}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -121,7 +116,7 @@ function ContactPage() {
       <PageHeader
         eyebrow="Contact"
         title="Let's make something together"
-        description="Have a question or custom design idea? Send an inquiry here or order directly from our pricelist."
+        description="Tell me about the gift you have in mind, or ask a question about your order."
       />
 
       <section className="mx-auto max-w-6xl px-4 py-16 relative">
@@ -139,104 +134,56 @@ function ContactPage() {
           className="pointer-events-none absolute bottom-10 -left-12 size-24 rounded-2xl object-cover opacity-10 rotate-[-12deg] blur-[1px] hidden xl:block"
         />
 
-        <div className="grid gap-12 lg:grid-cols-2">
-          <div className="space-y-8">
+        <div className="grid gap-5 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-7">
+          <div className="min-w-0 space-y-5">
             <div className="liquid-glass p-6">
-              <h2 className="font-display text-2xl font-bold text-lilac-deep">Get in touch</h2>
-              <p className="mt-2 text-muted-foreground">
-                For custom bridal or bulk order inquiries, send a message using the form below or
-                email us. We usually reply within 1–2 business days.
+              <h2 className="font-display text-2xl">Get in touch</h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                I usually reply within 1–2 business days. For photos, please use email or Instagram.
               </p>
-              <ul className="mt-6 space-y-4">
-                {CONTACT_METHODS.map((method) => (
-                  <li key={method.label}>
+              <ul className="mt-4 divide-y">
+                {CONTACT_METHODS.map(({ icon: Icon, href, label, value }) => (
+                  <li key={label}>
                     <a
-                      href={method.href}
-                      target={method.href.startsWith("http") ? "_blank" : undefined}
-                      rel={method.href.startsWith("http") ? "noreferrer" : undefined}
-                      className="flex items-center gap-4 rounded-2xl clay-soft p-4 transition-all hover-lift"
+                      href={href}
+                      target={href.startsWith("http") ? "_blank" : undefined}
+                      rel={href.startsWith("http") ? "noreferrer" : undefined}
+                      className="flex items-center gap-3 py-3 text-sm hover:underline"
                     >
-                      <span className="clay-primary inline-flex size-10 items-center justify-center rounded-full text-primary-foreground">
-                        <method.icon className="size-5" />
+                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-primary">
+                        <Icon size={18} />
                       </span>
-                      <div>
-                        <p className="text-xs font-bold uppercase text-muted-foreground">
-                          {method.label}
-                        </p>
-                        <p className="font-semibold text-lilac-deep">{method.value}</p>
-                      </div>
+                      <span className="min-w-0">
+                        <span className="block text-xs text-muted-foreground">{label}</span>
+                        <strong className="font-semibold text-lilac-deep">{value}</strong>
+                      </span>
                     </a>
                   </li>
                 ))}
               </ul>
             </div>
-
-            <div className="skeu-card p-6">
-              <h3 className="relative z-10 font-display text-lg font-bold text-lilac-deep">
-                Order tips
-              </h3>
-              <ul className="relative z-10 mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                <li>Attach a clear reference photo if you have one.</li>
-                <li>Mention size, colours and any deadline.</li>
-                <li>Check the pricelist first so we can move faster.</li>
-              </ul>
-            </div>
           </div>
-
-          <div className="liquid-glass p-6 sm:p-8">
-            <h2 className="relative z-10 font-display text-2xl font-bold text-lilac-deep">
-              Send a message
-            </h2>
-            {sent ? (
-              <div className="relative z-10 mt-6 rounded-3xl bg-white/80 p-8 text-center border border-purple-100 shadow-xl space-y-4">
-                <div className="mx-auto size-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center shadow-inner">
-                  <CheckCircle2 className="size-8" />
-                </div>
-                <div>
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-lilac-deep bg-lilac/20 px-3 py-1 rounded-full mb-2">
-                    <Crown className="size-3.5 text-lilac-deep" /> INQUIRY LOGGED IN ATELIER
-                    DATABASE
-                  </span>
-                  <h3 className="text-xl font-display font-extrabold text-slate-800">
-                    Thank you, {customerName || "Patron"}!
-                  </h3>
-                  {inquiryCode && (
-                    <div className="my-3 inline-block rounded-xl bg-purple-50 border border-purple-200 px-3.5 py-1.5 font-mono text-sm font-bold text-lilac-deep">
-                      Reference: {inquiryCode}
-                    </div>
-                  )}
-                  <p className="text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-                    Your bespoke commission inquiry has been securely stored in our artisan
-                    database. We review every note personally and reply via email within 24 hours.
-                  </p>
-                </div>
-
-                <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-                  <a
-                    href={INSTAGRAM_URL}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white px-6 py-3 text-sm font-bold shadow-md hover:opacity-95 transition-all cursor-pointer"
-                  >
-                    <Instagram className="size-4" />
-                    <span>Message on Instagram</span>
-                  </a>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSent(false);
-                      setInquiryCode(null);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-5 py-3 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
-                  >
-                    <span>Send Another Inquiry</span>
-                  </button>
-                </div>
+          <div className="liquid-glass row-start-1 min-w-0 p-6 sm:p-8 md:col-start-2">
+            <h2 className="relative z-10 font-display text-2xl">Send a message</h2>
+            {inquiryCode ? (
+              <div role="status" className="mt-6 space-y-4 text-center">
+                <CheckCircle2 className="mx-auto size-10 text-emerald-600" />
+                <h3 className="font-display text-xl">Thank you, {customerName}!</h3>
+                <p className="text-sm leading-relaxed">
+                  Your message arrived. I’ll reply by email. Your reference is{" "}
+                  <strong>{inquiryCode}</strong>.
+                </p>
+                <button type="button" onClick={() => setInquiryCode(null)} className="pill frost">
+                  Send another message
+                </button>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="relative z-10 mt-6 space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
+              <form
+                onSubmit={handleSubmit}
+                onInput={() => setEmailDraft("")}
+                className="relative z-10 mt-6 space-y-4"
+              >
+                <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
                   <div className="space-y-2">
                     <label htmlFor="name" className="text-sm font-semibold text-lilac-deep">
                       Name
@@ -244,6 +191,8 @@ function ContactPage() {
                     <Input
                       id="name"
                       name="name"
+                      autoComplete="name"
+                      maxLength={100}
                       placeholder="Your name"
                       required
                       className="rounded-xl"
@@ -256,6 +205,8 @@ function ContactPage() {
                     <Input
                       id="email"
                       name="email"
+                      autoComplete="email"
+                      maxLength={100}
                       type="email"
                       placeholder="you@example.com"
                       required
@@ -272,6 +223,7 @@ function ContactPage() {
                     name="message"
                     placeholder="Tell me what you'd like made, including size, colours and deadline..."
                     rows={5}
+                    maxLength={2000}
                     required
                     className="rounded-xl"
                   />
@@ -283,17 +235,29 @@ function ContactPage() {
                 >
                   {isSubmitting ? (
                     <span className="inline-flex items-center gap-2">
-                      <Sparkles className="size-4 animate-spin" /> Logging Inquiry...
+                      <Sparkles className="size-4 animate-spin" /> Sending…
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-2">
-                      <Send className="size-4" /> Send Inquiry
+                      <Send className="size-4" /> Send message
                     </span>
                   )}
                 </Button>
-                <p className="text-center text-xs text-muted-foreground">
-                  Saved directly to the artisan atelier inbox with email backup.
-                </p>
+                {emailDraft && (
+                  <div role="alert" className="space-y-2 rounded-xl bg-secondary p-4 text-sm">
+                    <p>
+                      We couldn’t confirm delivery. Your message is still here. Try again or open a
+                      draft in your email app and send it from there.
+                    </p>
+                    <a
+                      className="inline-flex min-h-11 items-center gap-2 font-bold underline"
+                      href={emailDraft}
+                    >
+                      <Mail size={16} />
+                      Open email draft
+                    </a>
+                  </div>
+                )}
               </form>
             )}
           </div>

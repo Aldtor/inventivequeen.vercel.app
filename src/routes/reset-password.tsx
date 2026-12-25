@@ -132,7 +132,7 @@ function ResetPasswordPage() {
 
     if (score === 2) return { score: 2, label: "Fair", color: "bg-amber-400" };
     if (score === 3) return { score: 3, label: "Good", color: "bg-blue-400" };
-    return { score: 4, label: "Royal & Strong", color: "bg-emerald-500" };
+    return { score: 4, label: "Strong", color: "bg-emerald-500" };
   };
 
   const strength = getPasswordStrength(password);
@@ -185,10 +185,10 @@ function ResetPasswordPage() {
               <KeyRound className="size-7 text-amber-700" />
             </div>
             <h1 className="sheen-text font-display text-2xl sm:text-3xl font-extrabold text-lilac-deep">
-              Create New Password
+              Set a new password
             </h1>
             <p className="mt-1.5 text-xs sm:text-sm text-muted-foreground">
-              Safeguard your royal atelier account with a fresh, secure key.
+              Choose a new password for your account.
             </p>
           </div>
 
@@ -257,12 +257,17 @@ function ResetPasswordPage() {
 
               {/* New Password */}
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1.5">
+                <label
+                  htmlFor="reset-password-new-password"
+                  className="block text-xs font-bold text-foreground mb-1.5"
+                >
                   New Password
                 </label>
                 <div className="relative">
                   <Lock className="absolute left-3.5 top-3 size-4 text-muted-foreground" />
                   <input
+                    id="reset-password-new-password"
+                    autoComplete={"new-password"}
                     type={showPassword ? "text" : "password"}
                     required
                     minLength={6}
@@ -300,12 +305,17 @@ function ResetPasswordPage() {
 
               {/* Confirm Password */}
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1.5">
+                <label
+                  htmlFor="reset-password-confirm-password"
+                  className="block text-xs font-bold text-foreground mb-1.5"
+                >
                   Confirm New Password
                 </label>
                 <div className="relative">
                   <Lock className="absolute left-3.5 top-3 size-4 text-muted-foreground" />
                   <input
+                    id="reset-password-confirm-password"
+                    autoComplete={"new-password"}
                     type={showConfirm ? "text" : "password"}
                     required
                     minLength={6}

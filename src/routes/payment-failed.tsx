@@ -64,10 +64,10 @@ function PaymentFailedPage() {
           </span>
 
           <h1 className="sheen-text relative font-display text-3xl sm:text-4xl font-extrabold text-lilac-deep">
-            Payment Could Not Be Processed
+            Payment incomplete
           </h1>
           <p className="relative mt-2 text-sm text-muted-foreground leading-relaxed">
-            Your transaction was not completed. Don't worry, your basket items have not been lost!
+            Check your order status before you try again.
           </p>
 
           {/* Failure Reference Card */}
@@ -105,9 +105,8 @@ function PaymentFailedPage() {
             <div className="text-xs">
               <h3 className="font-bold text-amber-900">Was money debited from your bank?</h3>
               <p className="mt-0.5 text-amber-800 leading-relaxed">
-                If funds were deducted from your bank account, banking guidelines ensure that the
-                amount will be automatically reversed back to your source account within{" "}
-                <strong>3–5 business days</strong>.
+                Please contact us with your order number and payment reference before trying again.
+                We’ll help you check what happened.
               </p>
             </div>
           </div>
@@ -144,7 +143,7 @@ function PaymentFailedPage() {
               to="/checkout"
               className="clay-primary liquid-btn inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-bold text-white shadow-xl hover:scale-102 transition-transform"
             >
-              <RefreshCw className="size-4" /> Retry Payment in Checkout
+              <RefreshCw className="size-4" /> Return to checkout
             </Link>
 
             <a
@@ -153,7 +152,7 @@ function PaymentFailedPage() {
               rel="noopener noreferrer"
               className="clay inline-flex items-center gap-2 rounded-full px-6 py-3.5 text-sm font-bold text-pink-900 bg-pink-50/80 border-pink-200 hover:bg-pink-100 transition-colors"
             >
-              <Instagram className="size-4 text-pink-600" /> Instagram Support
+              <Instagram className="size-4 text-pink-600" /> Instagram support
             </a>
           </div>
 

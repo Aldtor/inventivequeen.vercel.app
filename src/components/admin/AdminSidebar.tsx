@@ -46,10 +46,10 @@ const NAV_ITEMS: { id: AdminTab; title: string; icon: LucideIcon }[] = [
 export function AdminSidebar({ activeTab, onSelectTab }: AdminSidebarProps) {
   return (
     <>
-      <label className="flex items-center gap-4 bg-white p-4 text-sm font-bold lg:hidden">
+      <label className="sticky top-0 z-40 flex items-center gap-3 border-b bg-white/95 p-3 text-sm font-bold backdrop-blur-md lg:hidden">
         Dashboard
         <select
-          className="flex-1 rounded-xl border bg-white px-3 py-2"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border bg-white px-3 py-2 text-base"
           value={activeTab}
           onChange={(e) => onSelectTab(e.target.value as AdminTab)}
         >
@@ -79,7 +79,7 @@ export function AdminSidebar({ activeTab, onSelectTab }: AdminSidebarProps) {
                 Inventive Queen
               </h2>
               <p className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
-                Royal Atelier CMS
+                Shop manager
               </p>
             </div>
           </div>
@@ -98,7 +98,7 @@ export function AdminSidebar({ activeTab, onSelectTab }: AdminSidebarProps) {
                     key={item.id}
                     aria-current={isActive ? "page" : undefined}
                     onClick={() => onSelectTab(item.id)}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                    className={`w-full min-h-11 flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
                       isActive
                         ? "bg-secondary text-lilac-deep"
                         : "text-muted-foreground hover:bg-slate-100 hover:text-lilac-deep"

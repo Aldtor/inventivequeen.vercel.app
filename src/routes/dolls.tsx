@@ -52,10 +52,10 @@ function DollsPage() {
   return (
     <SiteLayout>
       <PageHeader
-        eyebrow="Royal Collection · Dolls Pricelist"
+        eyebrow="Made to order"
         icon={<Crown className="size-3.5 text-amber-500 fill-amber-300" />}
         title="Crochet dolls"
-        description="These are sample designs — all are customizable. Highly detailed dolls may need a small extra fee, just message me."
+        description="Choose a doll and personalise the hair, outfit and colours. Ask me for a quote for intricate details."
       />
       {loading || error ? (
         <CatalogStatus types={["doll"]} />

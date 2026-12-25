@@ -33,7 +33,7 @@ export const Route = createFileRoute("/login")({
   },
   head: () => ({
     meta: [
-      { title: "Royal Account — Inventive Queen" },
+      { title: "My account — Inventive Queen" },
       {
         name: "description",
         content: "Sign in or create your Inventive Queen account to place and track orders.",
@@ -66,7 +66,7 @@ function LoginPage() {
     if (typeof window === "undefined") return;
 
     if (search.verified === "true") {
-      setSuccessMsg("Email successfully verified! You can now sign in to your royal account.");
+      setSuccessMsg("Email successfully verified! You can now sign in to your account.");
     }
 
     const hash = window.location.hash || "";
@@ -141,7 +141,7 @@ function LoginPage() {
         if (data.session) {
           navigate({ href: redirectPath });
         } else {
-          setSuccessMsg("Royal account created! Please check your email to verify or sign in.");
+          setSuccessMsg("Account created! Please check your email to verify or sign in.");
           setMode("signin");
         }
       }
@@ -166,11 +166,11 @@ function LoginPage() {
               <Crown className="size-7 text-amber-700" />
             </div>
             <h1 className="sheen-text font-display text-2xl sm:text-3xl font-extrabold text-lilac-deep">
-              {mode === "signin" ? "Royal Welcome Back" : "Create Royal Account"}
+              {mode === "signin" ? "Welcome back" : "Create an account"}
             </h1>
             <p className="mt-1.5 text-xs sm:text-sm text-muted-foreground">
               {mode === "signin"
-                ? "Sign in to track orders, manage deliveries & checkout"
+                ? "Sign in to check out and track your orders."
                 : "Join the Inventive Queen realm to begin custom ordering"}
             </p>
           </div>
@@ -228,12 +228,17 @@ function LoginPage() {
             {mode === "signup" && (
               <>
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">
+                  <label
+                    htmlFor="login-name"
+                    className="block text-xs font-bold text-foreground mb-1"
+                  >
                     Your Full Name
                   </label>
                   <div className="relative">
                     <UserIcon className="absolute left-3.5 top-3 size-4 text-muted-foreground" />
                     <input
+                      id="login-name"
+                      autoComplete="name"
                       type="text"
                       required
                       placeholder="e.g. Queen Alishba"
@@ -245,12 +250,17 @@ function LoginPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">
+                  <label
+                    htmlFor="login-tel"
+                    className="block text-xs font-bold text-foreground mb-1"
+                  >
                     Mobile Phone Number
                   </label>
                   <div className="relative">
                     <Phone className="absolute left-3.5 top-3 size-4 text-muted-foreground" />
                     <input
+                      id="login-tel"
+                      autoComplete="tel"
                       type="tel"
                       required
                       maxLength={10}
@@ -265,10 +275,14 @@ function LoginPage() {
             )}
 
             <div>
-              <label className="block text-xs font-bold text-foreground mb-1">Email Address</label>
+              <label htmlFor="login-email" className="block text-xs font-bold text-foreground mb-1">
+                Email Address
+              </label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-3 size-4 text-muted-foreground" />
                 <input
+                  id="login-email"
+                  autoComplete="email"
                   type="email"
                   required
                   placeholder="your@email.com"
@@ -281,7 +295,9 @@ function LoginPage() {
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-bold text-foreground">Password</label>
+                <label htmlFor="login-password" className="block text-xs font-bold text-foreground">
+                  Password
+                </label>
                 {mode === "signin" && (
                   <Link
                     to="/forgot-password"
@@ -294,6 +310,8 @@ function LoginPage() {
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3 size-4 text-muted-foreground" />
                 <input
+                  id="login-password"
+                  autoComplete={mode === "signin" ? "current-password" : "new-password"}
                   type="password"
                   required
                   minLength={6}
@@ -310,11 +328,7 @@ function LoginPage() {
               disabled={loading}
               className="clay-primary liquid-btn mt-6 w-full rounded-xl py-3 text-sm font-bold text-white shadow-lg transition-all hover:scale-102 active:scale-98 disabled:opacity-50"
             >
-              {loading
-                ? "Processing..."
-                : mode === "signin"
-                  ? "Sign In to Royal Account"
-                  : "Create Royal Account"}
+              {loading ? "Processing..." : mode === "signin" ? "Sign in" : "Create an account"}
             </button>
           </form>
 

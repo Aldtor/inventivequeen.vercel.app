@@ -8,10 +8,10 @@ export const Route = createFileRoute("/forgot-password")({
   component: ForgotPasswordPage,
   head: () => ({
     meta: [
-      { title: "Reset Royal Password — Inventive Queen" },
+      { title: "Reset password — Inventive Queen" },
       {
         name: "description",
-        content: "Request a password reset link for your Inventive Queen royal account.",
+        content: "Request a password reset link for your Inventive Queen account.",
       },
     ],
   }),
@@ -66,7 +66,7 @@ function ForgotPasswordPage() {
               <Crown className="size-7 text-amber-700" />
             </div>
             <h1 className="sheen-text font-display text-2xl sm:text-3xl font-extrabold text-lilac-deep">
-              Recover Royal Access
+              Forgot your password?
             </h1>
             <p className="mt-2 text-xs sm:text-sm text-muted-foreground leading-relaxed">
               Enter the email address registered with your Inventive Queen account, and we'll
@@ -106,12 +106,17 @@ function ForgotPasswordPage() {
               )}
 
               <div>
-                <label className="block text-xs font-bold text-foreground mb-1.5">
+                <label
+                  htmlFor="forgot-password-email"
+                  className="block text-xs font-bold text-foreground mb-1.5"
+                >
                   Account Email Address
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-3.5 top-3 size-4 text-muted-foreground" />
                   <input
+                    id="forgot-password-email"
+                    autoComplete="email"
                     type="email"
                     required
                     placeholder="your@email.com"

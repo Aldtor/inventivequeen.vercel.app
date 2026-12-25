@@ -29,6 +29,36 @@ const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
+// Mobile keyboards can shrink the visible area without resizing the layout viewport.
+// Mount this listener inside the portal so closed dialogs do no work.
+function DialogViewport() {
+  const marker = React.useRef<HTMLSpanElement>(null);
+  React.useEffect(() => {
+    const dialog = marker.current?.parentElement;
+    const viewport = window.visualViewport;
+    if (!viewport || !dialog?.classList.contains("shop-dialog")) return;
+
+    function fit() {
+      if (!viewport || !dialog) return;
+      if (viewport.scale !== 1 || viewport.height >= window.innerHeight - 1) {
+        dialog.style.removeProperty("--dialog-height");
+        dialog.style.removeProperty("--dialog-center");
+        return;
+      }
+      dialog.style.setProperty("--dialog-height", viewport.height - 20 + "px");
+      dialog.style.setProperty("--dialog-center", viewport.offsetTop + viewport.height / 2 + "px");
+    }
+    fit();
+    viewport.addEventListener("resize", fit);
+    viewport.addEventListener("scroll", fit);
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      viewport.removeEventListener("scroll", fit);
+    };
+  }, []);
+  return <span ref={marker} hidden />;
+}
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
@@ -44,6 +74,7 @@ const DialogContent = React.forwardRef<
       {...props}
     >
       {children}
+      <DialogViewport />
       <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background cursor-pointer transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>

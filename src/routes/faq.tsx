@@ -54,12 +54,12 @@ const FAQS = [
   {
     question: "Do you ship nationwide?",
     answer:
-      "Yes. Orders are packed securely and shipped across the country. Shipping cost depends on location and will be added to your total.",
+      "Yes, I ship across India. Check the delivery details at checkout or ask me about shipping when you request a custom piece.",
   },
   {
     question: "What payment methods do you accept?",
     answer:
-      "I accept bank transfer and popular payment apps. Details are shared after your order is confirmed.",
+      "For shop orders, check the payment options at checkout. For custom requests, I’ll confirm the price and payment details with you directly.",
   },
   {
     question: "Can I request changes after seeing progress photos?",
@@ -103,13 +103,13 @@ function FaqPage() {
         />
 
         <div className="liquid-glass overflow-hidden rounded-3xl">
-          <Accordion type="single" collapsible className="px-6 divide-y divide-white/30">
+          <Accordion type="single" collapsible className="px-4 sm:px-7 divide-y divide-purple-100">
             {FAQS.map((faq, index) => (
               <AccordionItem key={index} value={`item-${index}`} className="border-b-0 py-1">
-                <AccordionTrigger className="font-display text-lg font-bold text-lilac-deep hover:text-primary transition-colors">
+                <AccordionTrigger className="min-h-14 text-base font-semibold text-lilac-deep hover:text-primary transition-colors">
                   {faq.question}
                 </AccordionTrigger>
-                <AccordionContent className="text-muted-foreground pb-4">
+                <AccordionContent className="text-[15px] leading-relaxed text-muted-foreground pb-4">
                   {faq.answer}
                 </AccordionContent>
               </AccordionItem>

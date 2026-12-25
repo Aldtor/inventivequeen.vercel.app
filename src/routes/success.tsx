@@ -1,199 +1,182 @@
-import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import {
-  ArrowRight,
-  Check,
-  CheckCircle,
-  Crown,
-  Heart,
-  Package,
-  Sparkles,
-  Truck,
-} from "lucide-react";
+import { Check, CheckCircle, Package, RefreshCw, Truck } from "lucide-react";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { supabase, type DbOrder } from "@/lib/supabase";
+import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/success")({
   component: SuccessPage,
   validateSearch: (search: Record<string, unknown>) => ({
-    orderId: (search["orderId"] as string) || "",
-    orderNumber: (search["orderNumber"] as string) || "",
+    orderId: typeof search["orderId"] === "string" ? search["orderId"] : "",
+    orderNumber: typeof search["orderNumber"] === "string" ? search["orderNumber"] : "",
   }),
   head: () => ({
-    meta: [
-      { title: "Order Placed! — Inventive Queen" },
-      { name: "description", content: "Your handmade crochet order has been placed successfully." },
-    ],
+    meta: [{ title: "Order status — Inventive Queen" }, { name: "robots", content: "noindex" }],
   }),
 });
 
+const steps = ["Placed", "Crafting", "Dispatched", "Delivered"];
+const stage = { pending: 0, confirmed: 0, crafting: 1, shipped: 2, delivered: 3, cancelled: 0 };
+type Receipt = Pick<
+  DbOrder,
+  | "id"
+  | "order_number"
+  | "status"
+  | "payment_status"
+  | "amount_total"
+  | "address"
+  | "pincode"
+  | "customer_name"
+>;
+
 function SuccessPage() {
-  const search = useSearch({ from: "/success" });
-  const { orderId, orderNumber } = search;
-
-  const [order, setOrder] = useState<DbOrder | null>(null);
-  const [loading, setLoading] = useState(Boolean(orderId));
-
-  useEffect(() => {
-    if (!orderId) return;
-
-    const fetchOrder = async () => {
-      try {
-        const { data, error } = await supabase
-          .from("orders")
-          .select("*, order_items(*)")
-          .eq("id", orderId)
-          .maybeSingle();
-
-        if (error) throw error;
-
-        if (data && data.payment_status !== "paid") {
-          try {
-            const {
-              data: { session },
-            } = await supabase.auth.getSession();
-            const callerUid = session?.user?.id || data.user_id;
-
-            let storedPaymentId = "captured";
-            try {
-              const stored = sessionStorage.getItem(`iq_paid_order_${orderId}`);
-              if (stored) {
-                const parsed = JSON.parse(stored);
-                if (parsed.paymentId) storedPaymentId = parsed.paymentId;
-              }
-            } catch {
-              // Ignore sessionStorage error
-            }
-
-            const { data: rpcOk } = await supabase.rpc("confirm_order_payment", {
-              p_order_id: orderId,
-              p_payment_id: storedPaymentId,
-              p_user_id: callerUid,
-            });
-
-            if (rpcOk) {
-              data.payment_status = "paid";
-              data.status = "confirmed";
-              data.payment_id = storedPaymentId;
-            }
-          } catch (healErr) {
-            console.warn("Self-healing order payment confirmation on success page:", healErr);
-          }
-        }
-
-        setOrder(data);
-      } catch (e) {
-        console.error("Could not fetch order confirmation:", e);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchOrder();
-  }, [orderId]);
-
+  const { orderId } = Route.useSearch();
+  const { user, loading } = useAuth();
   return (
     <SiteLayout>
-      <div className="mx-auto max-w-2xl px-4 py-16 sm:py-24 text-center">
-        <div className="liquid-glass relative overflow-hidden rounded-4xl p-8 sm:p-12 shadow-2xl border border-white/60">
-          <div className="blob absolute -top-16 -right-16 size-48 bg-emerald-300/40 pointer-events-none" />
-          <div className="blob absolute -bottom-16 -left-16 size-48 bg-primary/30 pointer-events-none" />
-
-          {/* Success Icon */}
-          <div className="relative inline-flex size-20 items-center justify-center rounded-3xl bg-gradient-to-tr from-emerald-400 to-teal-200 text-white shadow-lg mb-6">
-            <CheckCircle className="size-10 text-emerald-950" />
-          </div>
-
-          <span className="liquid-glass relative inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold text-emerald-700 mb-3">
-            <Sparkles className="size-3" /> Payment Verified via Razorpay
-          </span>
-
-          <h1 className="sheen-text relative font-display text-3xl sm:text-4xl font-extrabold text-lilac-deep">
-            Order Placed Successfully!
-          </h1>
-          <p className="relative mt-2 text-sm text-muted-foreground">
-            Thank you for shopping with Inventive Queen. Your order is confirmed and has entered our
-            hand-crafting schedule.
-          </p>
-
-          {/* Order Reference Box */}
-          <div className="relative mt-8 rounded-2xl bg-white/70 p-5 border border-white/80 shadow-sm text-left">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/60">
-              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                Order Number
-              </span>
-              <span className="font-mono text-sm font-black text-lilac-deep">
-                {orderNumber || order?.order_number || "IQ-CONFIRMED"}
-              </span>
-            </div>
-
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 text-xs">
-              <div>
-                <span className="text-muted-foreground">Payment Status:</span>
-                <p className="font-bold text-emerald-600 mt-0.5">Paid (Razorpay)</p>
-              </div>
-              <div>
-                <span className="text-muted-foreground">Crafting Time:</span>
-                <p className="font-bold text-foreground mt-0.5">1–2 Weeks Handcrafted</p>
-              </div>
-            </div>
-
-            {order?.address && (
-              <div className="mt-3 pt-3 border-t border-white/60 text-xs">
-                <span className="text-muted-foreground">Delivering To:</span>
-                <p className="font-bold text-foreground mt-0.5">
-                  {order.customer_name} · {order.address}, {order.pincode}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Tracking steps preview */}
-          <div className="relative mt-8 grid grid-cols-4 gap-2 text-center">
-            <div className="p-2">
-              <div className="size-8 mx-auto rounded-full bg-emerald-500 text-white flex items-center justify-center mb-1 shadow-sm">
-                <Check className="size-4" />
-              </div>
-              <p className="text-[11px] font-bold text-lilac-deep">Placed</p>
-            </div>
-            <div className="p-2">
-              <div className="size-8 mx-auto rounded-full bg-lilac-deep text-white flex items-center justify-center text-xs font-bold mb-1 shadow-sm">
-                2
-              </div>
-              <p className="text-[11px] font-bold text-lilac-deep">Crafting</p>
-            </div>
-            <div className="p-2 opacity-60">
-              <div className="size-8 mx-auto rounded-full bg-white/70 text-muted-foreground flex items-center justify-center text-xs font-bold mb-1">
-                3
-              </div>
-              <p className="text-[11px] font-semibold text-muted-foreground">Dispatched</p>
-            </div>
-            <div className="p-2 opacity-60">
-              <div className="size-8 mx-auto rounded-full bg-white/70 text-muted-foreground flex items-center justify-center text-xs font-bold mb-1">
-                4
-              </div>
-              <p className="text-[11px] font-semibold text-muted-foreground">Delivered</p>
-            </div>
-          </div>
-
-          {/* Action CTAs */}
-          <div className="relative mt-10 flex flex-wrap justify-center gap-3">
-            <Link
-              to="/orders"
-              className="clay-primary liquid-btn inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-bold shadow-xl hover:scale-102 transition-transform"
-            >
-              <Truck className="size-4" /> Track Order in My Orders{" "}
-              <ArrowRight className="size-3.5" />
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+        <div className="liquid-glass p-8 sm:p-12">
+          {loading ? (
+            <p role="status">Checking your account…</p>
+          ) : orderId && user ? (
+            <OrderSummary key={user.id + orderId} orderId={orderId} userId={user.id} />
+          ) : (
+            <>
+              <h1 className="shop-serif text-3xl">Order status</h1>
+              <p className="mt-3 text-muted-foreground">
+                {user
+                  ? "Open My orders to choose an order to track."
+                  : "Sign in to view your orders and payment status."}
+              </p>
+            </>
+          )}
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Link to="/orders" className="pill violet">
+              <Truck />
+              My orders
             </Link>
-            <Link
-              to="/dolls"
-              className="clay inline-flex items-center rounded-full px-6 py-3.5 text-sm font-bold text-lilac-deep hover:bg-white/40"
-            >
-              Continue Exploring
+            <Link to="/contact" className="pill frost">
+              Contact us
             </Link>
           </div>
         </div>
       </div>
     </SiteLayout>
+  );
+}
+
+function OrderSummary({ orderId, userId }: { orderId: string; userId: string }) {
+  const [order, setOrder] = useState<Receipt | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  // The receipt only displays the saved status. Opening a link must never confirm a payment.
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from("orders")
+          .select(
+            "id, order_number, status, payment_status, amount_total, address, pincode, customer_name",
+          )
+          .eq("id", orderId)
+          .eq("user_id", userId)
+          .maybeSingle();
+        if (active) setOrder(error ? null : data);
+      } catch {
+        if (active) setOrder(null);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [orderId, userId, attempt]);
+
+  if (loading) return <p role="status">Checking order status…</p>;
+  const paid = order?.payment_status === "paid";
+  const cancelled = order?.status === "cancelled";
+  const complete = paid && !cancelled;
+  const pending = order?.payment_status === "pending" && !cancelled;
+  const title = !order
+    ? "Order details unavailable"
+    : cancelled
+      ? "Order cancelled"
+      : complete
+        ? "Thank you for your order!"
+        : pending
+          ? "Payment pending"
+          : order.payment_status === "refunded"
+            ? "Payment refunded"
+            : "Payment incomplete";
+  const Icon = complete ? CheckCircle : Package;
+  return (
+    <div aria-live="polite">
+      <Icon size={48} className={complete ? "mx-auto text-emerald-700" : "mx-auto text-primary"} />
+      <h1 className="shop-serif mt-4 text-3xl sm:text-4xl">{title}</h1>
+      {order ? (
+        <>
+          <p className="mt-3 text-muted-foreground">
+            Order <strong>{order.order_number}</strong>
+          </p>
+          <dl className="my-6 space-y-3 rounded-2xl border bg-white p-4 text-left text-sm">
+            <div className="flex flex-wrap justify-between gap-2">
+              <dt>Payment status</dt>
+              <dd className="font-semibold capitalize">{order.payment_status}</dd>
+            </div>
+            <div className="flex flex-wrap justify-between gap-2">
+              <dt>Total</dt>
+              <dd className="font-semibold">₹{order.amount_total.toLocaleString("en-IN")}</dd>
+            </div>
+            {complete && order.address && (
+              <div className="border-t pt-3">
+                <dt className="mb-1 font-semibold">Delivering to</dt>
+                <dd>
+                  {order.customer_name} · {order.address}, {order.pincode}
+                </dd>
+              </div>
+            )}
+          </dl>
+          {complete && (
+            <ol aria-label="Order progress" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {steps.map((step, i) => (
+                <li
+                  key={step}
+                  aria-current={i === stage[order.status] ? "step" : undefined}
+                  className="text-sm font-medium"
+                >
+                  <span
+                    className={`mx-auto mb-1 grid size-9 place-items-center rounded-full ${i <= stage[order.status] ? "bg-primary text-white" : "bg-secondary"}`}
+                  >
+                    {i < stage[order.status] ? <Check size={18} /> : i + 1}
+                  </span>
+                  {step}
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      ) : (
+        <p className="mt-3 text-muted-foreground">
+          We couldn’t load this order. Check My orders or contact us for help.
+        </p>
+      )}
+      {pending && (
+        <p className="text-sm">
+          We’re waiting for confirmation. If you’ve already paid, check the status again before
+          making another payment.
+        </p>
+      )}
+      {(!order || pending) && (
+        <button className="pill frost mt-4" onClick={() => setAttempt((a) => a + 1)}>
+          <RefreshCw />
+          Check again
+        </button>
+      )}
+    </div>
   );
 }

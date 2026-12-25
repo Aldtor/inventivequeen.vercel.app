@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Calendar,
   Check,
-  CheckCircle2,
   Clock,
   Crown,
   Heart,
@@ -31,7 +30,7 @@ export const Route = createFileRoute("/orders")({
   component: OrdersPage,
   head: () => ({
     meta: [
-      { title: "My Royal Orders & Tracking — Inventive Queen" },
+      { title: "My orders & Tracking — Inventive Queen" },
       {
         name: "description",
         content: "Track your handmade crochet doll and flower orders in real-time.",
@@ -65,11 +64,7 @@ function getStepIndex(status: OrderStatus): number {
 }
 
 function checkIsPaid(order: DbOrder): boolean {
-  return (
-    order.payment_status === "paid" ||
-    ["confirmed", "crafting", "shipped", "delivered"].includes(order.status) ||
-    Boolean(order.payment_id && order.status !== "cancelled" && order.payment_status !== "failed")
-  );
+  return order.payment_status === "paid";
 }
 
 function checkIsCancelled(order: DbOrder): boolean {
@@ -84,7 +79,7 @@ function OrdersPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [filterTab, setFilterTab] = useState<"all" | "active" | "cancelled">("all");
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   const fetchOrders = useCallback(async () => {
     if (!user) {
@@ -99,34 +94,10 @@ function OrdersPage() {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      const orderList = data || [];
-
-      // Auto-heal in background: if any order is confirmed/crafting/shipped/delivered but payment_status !== paid
-      for (const ord of orderList) {
-        if (
-          ord.payment_status !== "paid" &&
-          (ord.status === "confirmed" || ord.status === "crafting" || ord.payment_id)
-        ) {
-          supabase
-            .rpc("confirm_order_payment", {
-              p_order_id: ord.id,
-              p_payment_id: ord.payment_id || "captured",
-              p_user_id: user.id,
-            })
-            .then(({ data: ok }) => {
-              if (ok) {
-                setOrders((prev) =>
-                  prev.map((o) =>
-                    o.id === ord.id ? { ...o, payment_status: "paid", status: "confirmed" } : o,
-                  ),
-                );
-              }
-            });
-        }
-      }
-
-      setOrders(orderList);
+      setLoadError(false);
+      setOrders(data || []);
     } catch (err) {
+      setLoadError(true);
       console.error("Failed to load user orders:", err);
     } finally {
       setLoading(false);
@@ -165,8 +136,12 @@ function OrdersPage() {
     const targetOrder = orders.find((o) => o.id === orderId);
     if (!targetOrder) return;
 
-    if (checkIsPaid(targetOrder) && !checkIsCancelled(targetOrder)) {
-      alert("Confirmed active orders cannot be removed from history.");
+    if (
+      checkIsPaid(targetOrder) ||
+      targetOrder.payment_status === "refunded" ||
+      !["pending", "cancelled"].includes(targetOrder.status)
+    ) {
+      alert("This order cannot be removed from history.");
       return;
     }
 
@@ -205,63 +180,6 @@ function OrdersPage() {
     navigate({ to: "/checkout" });
   };
 
-  const handleConfirmPendingPayment = async (order: DbOrder) => {
-    if (!user) return;
-    setVerifyingId(order.id);
-    try {
-      let paymentId = order.payment_id || "captured";
-      try {
-        const stored = sessionStorage.getItem(`iq_paid_order_${order.id}`);
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (parsed.paymentId) paymentId = parsed.paymentId;
-        }
-      } catch {
-        // Ignore sessionStorage error
-      }
-
-      const { data: rpcOk, error: rpcErr } = await supabase.rpc("confirm_order_payment", {
-        p_order_id: order.id,
-        p_payment_id: paymentId,
-        p_user_id: user.id,
-      });
-
-      if (rpcErr || !rpcOk) {
-        // Fallback: update directly
-        const { error: directErr } = await supabase
-          .from("orders")
-          .update({
-            payment_status: "paid",
-            status: "confirmed",
-            payment_id: paymentId,
-          })
-          .eq("id", order.id);
-
-        if (directErr) {
-          console.warn("Direct update error:", directErr);
-          alert(
-            `Payment could not be verified automatically. If amount was deducted, please share order #${order.order_number} with support.`,
-          );
-          return;
-        }
-      }
-
-      setOrders((prev) =>
-        prev.map((o) =>
-          o.id === order.id
-            ? { ...o, payment_status: "paid", status: "confirmed", payment_id: paymentId }
-            : o,
-        ),
-      );
-      alert("Payment verified successfully! Your order is now active and confirmed.");
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Verification failed";
-      alert("Verification error: " + msg);
-    } finally {
-      setVerifyingId(null);
-    }
-  };
-
   return (
     <SiteLayout>
       <div className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
@@ -269,10 +187,10 @@ function OrdersPage() {
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/60 pb-6 mb-8">
           <div>
             <span className="liquid-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold text-lilac-deep">
-              <Sparkles className="size-3" /> Live Parcel Tracking
+              <Sparkles className="size-3" /> Order tracking
             </span>
             <h1 className="sheen-text mt-2 font-display text-3xl sm:text-4xl font-extrabold text-lilac-deep">
-              My Royal Orders
+              My orders
             </h1>
           </div>
 
@@ -283,7 +201,7 @@ function OrdersPage() {
               className="clay inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-lilac-deep hover:bg-white/40 active:scale-95 transition-all"
             >
               <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
-              Refresh Status
+              Refresh status
             </button>
           )}
         </div>
@@ -295,10 +213,10 @@ function OrdersPage() {
               <Crown className="size-8" />
             </div>
             <h2 className="font-display text-2xl font-bold text-lilac-deep">
-              Sign In to View Orders
+              Sign in to see your orders
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Please sign in with your Inventive Queen royal account to view and track your handmade
+              Please sign in with your Inventive Queen account to view and track your handmade
               crochet orders.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -307,7 +225,7 @@ function OrdersPage() {
                 search={{ redirect: "/orders" }}
                 className="clay-primary liquid-btn rounded-full px-7 py-3 text-sm font-bold shadow-md"
               >
-                Sign In to Account
+                Sign in
               </Link>
               <Link
                 to="/dolls"
@@ -323,17 +241,22 @@ function OrdersPage() {
         {authLoading || (loading && user) ? (
           <div className="py-20 text-center text-muted-foreground">
             <RefreshCw className="size-8 animate-spin mx-auto text-lilac-deep mb-3" />
-            <p className="text-sm font-semibold">Loading your royal orders...</p>
+            <p className="text-sm font-semibold">Loading your orders...</p>
           </div>
         ) : null}
 
+        {user && !loading && loadError && (
+          <p role="alert" className="rounded-2xl bg-secondary p-5 text-center">
+            We couldn’t update your orders. Use Refresh status to try again.
+          </p>
+        )}
         {/* Empty Orders State */}
-        {user && !loading && orders.length === 0 && (
+        {user && !loading && !loadError && orders.length === 0 && (
           <div className="liquid-glass mx-auto max-w-lg rounded-3xl p-8 sm:p-12 text-center my-10 shadow-xl border border-white/60">
             <div className="inline-flex size-16 items-center justify-center rounded-2xl bg-lilac/30 text-lilac-deep mb-4">
               <Package className="size-8" />
             </div>
-            <h2 className="font-display text-2xl font-bold text-lilac-deep">No Orders Found</h2>
+            <h2 className="font-display text-2xl font-bold text-lilac-deep">No orders yet</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               You haven't placed any orders yet. Explore our amigurumi dolls, cute keychains, and
               everlasting bouquets!
@@ -399,11 +322,12 @@ function OrdersPage() {
               });
               const isPaid = checkIsPaid(order) && !checkIsCancelled(order);
               const isCancelled = checkIsCancelled(order);
+              const refunded = order.payment_status === "refunded";
 
               return (
                 <article
                   key={order.id}
-                  className="liquid-glass relative overflow-hidden rounded-3xl p-6 sm:p-8 shadow-xl border border-white/60"
+                  className="liquid-glass relative rounded-3xl p-4 sm:p-8 shadow-xl border border-white/60"
                 >
                   {/* Top Bar: Order # + Date + Total */}
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/50 pb-4">
@@ -436,9 +360,10 @@ function OrdersPage() {
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">
                           <Check className="size-3" /> Paid (Razorpay)
                         </span>
-                      ) : isCancelled ? (
+                      ) : isCancelled && !refunded ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-700">
-                          <XCircle className="size-3" /> Cancelled / Unpaid
+                          <XCircle className="size-3" />{" "}
+                          {order.status === "cancelled" ? "Cancelled" : "Payment failed"}
                         </span>
                       ) : order.payment_status === "refunded" ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-2.5 py-1 text-xs font-bold text-purple-700">
@@ -456,7 +381,7 @@ function OrdersPage() {
                   {isPaid ? (
                     /* 4-Step Tracking Stepper for Verified Paid Orders */
                     <div className="my-8">
-                      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                         {STATUS_STEPS.map((step, idx) => {
                           const isDone = activeIndex >= idx + 1;
 
@@ -469,7 +394,7 @@ function OrdersPage() {
                                   : "bg-white/40 border-white/50 opacity-60"
                               }`}
                             >
-                              <div className="flex items-center gap-2 mb-1.5">
+                              <div className="flex flex-wrap items-center gap-2 mb-1.5">
                                 <span
                                   className={`flex size-6 items-center justify-center rounded-full text-xs font-black ${
                                     isDone
@@ -495,10 +420,12 @@ function OrdersPage() {
                         })}
                       </div>
                     </div>
+                  ) : refunded ? (
+                    <p className="my-6 text-sm">This order has been refunded.</p>
                   ) : isCancelled ? (
                     /* Explicitly Cancelled Order Card */
                     <div className="my-6 rounded-2xl bg-rose-50/75 border border-rose-200 p-4 sm:p-5">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                         <div className="flex items-start gap-3">
                           <div className="size-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 mt-0.5">
                             <XCircle className="size-5" />
@@ -508,14 +435,13 @@ function OrdersPage() {
                               Order Cancelled / Payment Not Finalized
                             </h4>
                             <p className="text-xs text-rose-800 mt-0.5 leading-relaxed">
-                              This checkout was closed or cancelled before payment completion. If
-                              amount was debited by your bank, Razorpay will automatically reverse
-                              it within 3–5 business days.
+                              If you were charged, contact us with your order number before trying
+                              again.
                             </p>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-center">
+                        <div className="flex flex-wrap items-center gap-2.5 self-start">
                           <button
                             onClick={() => handleRetryOrder(order)}
                             className="clay-primary liquid-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white shadow-sm hover:scale-102 transition-transform"
@@ -537,7 +463,7 @@ function OrdersPage() {
                   ) : (
                     /* Incomplete / Pending Verification Order Card */
                     <div className="my-6 rounded-2xl bg-amber-50/75 border border-amber-200 p-4 sm:p-5">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                         <div className="flex items-start gap-3">
                           <div className="size-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 mt-0.5">
                             <Clock className="size-5" />
@@ -547,23 +473,20 @@ function OrdersPage() {
                               Payment Incomplete / Pending Verification
                             </h4>
                             <p className="text-xs text-amber-800 mt-0.5 leading-relaxed">
-                              This order was created but payment confirmation is pending. If you
-                              already completed payment via UPI/Card, click "Verify Payment" to
-                              instantly activate your order.
+                              If you’ve already paid, refresh the status or contact us with your
+                              order number before trying again.
                             </p>
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-end sm:self-center">
+                        <div className="flex flex-wrap items-center gap-2.5 self-start">
                           <button
-                            onClick={() => handleConfirmPendingPayment(order)}
-                            disabled={verifyingId === order.id}
+                            onClick={handleManualRefresh}
+                            disabled={refreshing}
                             className="clay-primary liquid-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white shadow-sm hover:scale-102 transition-transform disabled:opacity-50"
                           >
-                            <CheckCircle2
-                              className={`size-3.5 ${verifyingId === order.id ? "animate-spin" : ""}`}
-                            />
-                            {verifyingId === order.id ? "Verifying..." : "Verify Payment"}
+                            <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                            {refreshing ? "Checking…" : "Check status"}
                           </button>
                           <button
                             onClick={() => handleRetryOrder(order)}

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Heart, Palette, Sparkles, Truck } from "lucide-react";
 
 import { SiteLayout, PageHeader, OrderCta } from "@/components/site/SiteLayout";
-import logo from "@/assets/logo.png";
+import dolls from "@/assets/dolls.jpg";
 
 export const Route = createFileRoute("/about")({
   component: AboutPage,
@@ -54,7 +54,7 @@ function AboutPage() {
   return (
     <SiteLayout>
       <PageHeader
-        eyebrow="The Story Behind The Stitches"
+        eyebrow="Behind the stitches"
         icon={<Heart className="size-3.5 text-rose-500 fill-rose-300" />}
         title="Hi, I'm the Inventive Queen"
         description="I turn yarn into tiny companions and everlasting bouquets — each one handmade to order."
@@ -62,29 +62,29 @@ function AboutPage() {
 
       {/* Story section */}
       <section className="mx-auto max-w-6xl px-4 py-16">
-        <div className="grid items-center gap-12 lg:grid-cols-2">
-          <div className="liquid-glass p-3">
+        <div className="grid items-center gap-6 md:grid-cols-2 lg:gap-12">
+          <div className="liquid-glass mx-auto max-w-md p-3">
             <img
-              src={logo}
-              alt="Inventive Queen crochet brand illustration"
+              src={dolls}
+              alt="A collection of handmade crochet dolls"
               width={900}
               height={900}
               className="aspect-square w-full rounded-3xl object-cover"
             />
           </div>
           <div className="space-y-6">
-            <p className="text-lg text-muted-foreground">
+            <p className="text-base leading-relaxed text-muted-foreground lg:text-lg">
               Inventive Queen started with a love for crochet and a belief that the best gifts are
               the ones made just for you. What began as a hobby quickly turned into a small shop
               creating custom amigurumi dolls, plushies and crochet flowers for people who want
               something truly personal.
             </p>
-            <p className="text-lg text-muted-foreground">
+            <p className="text-base leading-relaxed text-muted-foreground lg:text-lg">
               Whether it is a miniature version of a loved one, a favourite character, or a bouquet
               that never wilts, every piece is planned, stitched and finished by hand. I work
               closely with each customer to make sure the colours, pose and tiny details feel right.
             </p>
-            <p className="text-lg text-muted-foreground flex items-center gap-1.5">
+            <p className="text-base leading-relaxed text-muted-foreground lg:text-lg flex items-center gap-1.5">
               <span>Thank you for supporting handmade — it means the world.</span>
               <Heart className="size-4 text-purple-600 fill-purple-200 inline shrink-0" />
             </p>
@@ -93,7 +93,7 @@ function AboutPage() {
       </section>
 
       {/* Values section */}
-      <section className="aurora-rich border-y border-white/50 py-20">
+      <section className="bg-secondary/40 py-12">
         <div className="mx-auto max-w-6xl px-4">
           <p className="text-center text-xs font-bold tracking-[0.18em] text-primary uppercase">
             Why handmade

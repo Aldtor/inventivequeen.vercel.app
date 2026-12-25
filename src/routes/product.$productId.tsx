@@ -24,8 +24,8 @@ import {
   Sparkles,
   Star,
   Truck,
-  X,
 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
 import { INSTAGRAM_URL, SiteLayout } from "@/components/site/SiteLayout";
@@ -347,7 +347,7 @@ function ProductDetailsPage() {
 
   return (
     <SiteLayout>
-      <div className="min-h-screen pb-28 lg:pb-16">
+      <div className="min-h-screen pb-6 lg:pb-12">
         {/* ── Breadcrumb & Top Bar ── */}
         <div className="mx-auto max-w-7xl px-4 pt-4 sm:pt-8">
           <div className="flex items-center justify-between gap-3">
@@ -360,7 +360,7 @@ function ProductDetailsPage() {
             </Link>
 
             <div className="flex items-center gap-2">
-              <nav className="hidden sm:flex items-center gap-2 text-xs sm:text-sm text-muted-foreground">
+              <nav className="hidden lg:flex items-center gap-2 text-xs sm:text-sm text-muted-foreground">
                 <Link to="/" className="hover:text-primary transition-colors">
                   Home
                 </Link>
@@ -398,12 +398,12 @@ function ProductDetailsPage() {
 
         {/* ── Main Product Showcase ── */}
         <section className="mx-auto max-w-7xl px-4 py-8">
-          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12 items-start">
+          <div className="product-showcase grid grid-cols-1 gap-5 md:grid-cols-12 lg:gap-10 items-start">
             {/* ── Left Column: Media Gallery ── */}
-            <div className="lg:col-span-6 xl:col-span-7 space-y-4">
+            <div className="md:col-span-6 xl:col-span-7 space-y-4">
               {/* Main Image Frame */}
               <div className="liquid-glass relative overflow-hidden rounded-[2.5rem] p-3 shadow-2xl border border-white/60 bg-white/40">
-                <div className="relative aspect-square sm:aspect-[4/3] lg:aspect-square w-full overflow-hidden rounded-[2rem] bg-gradient-to-b from-purple-50/50 to-pink-50/50 group">
+                <div className="relative aspect-square w-full overflow-hidden rounded-[2rem] bg-gradient-to-b from-purple-50/50 to-pink-50/50 group">
                   {/* Badge */}
                   {product.badge && (
                     <div className="absolute top-4 left-4 z-20">
@@ -501,7 +501,7 @@ function ProductDetailsPage() {
               )}
 
               {/* Visual Guarantee Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 pt-2">
                 <div className="liquid-glass rounded-2xl p-3 text-center">
                   <Palette className="size-5 mx-auto text-primary mb-1" />
                   <p className="font-bold text-xs text-lilac-deep">100% Handcrafted</p>
@@ -526,7 +526,7 @@ function ProductDetailsPage() {
             </div>
 
             {/* ── Right Column: Information & Actions ── */}
-            <div className="lg:col-span-6 xl:col-span-5 space-y-6">
+            <div className="md:col-span-6 xl:col-span-5 space-y-6">
               {/* Category Pill & In-Stock Status */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="liquid-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-lilac-deep">
@@ -642,7 +642,7 @@ function ProductDetailsPage() {
               </div>
 
               {/* Quantity Selector & Subtotal */}
-              <div className="flex items-center justify-between gap-4 p-3 rounded-2xl bg-white/30 border border-white/50">
+              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-white/30 border border-white/50">
                 <span className="text-xs font-bold text-lilac-deep">Quantity</span>
                 <div className="flex items-center gap-3">
                   <div className="flex items-center rounded-full bg-white shadow-sm border border-input p-1">
@@ -650,7 +650,7 @@ function ProductDetailsPage() {
                       type="button"
                       onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                       disabled={quantity <= 1}
-                      className="flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-accent disabled:opacity-30 transition-colors cursor-pointer"
+                      className="flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-accent disabled:opacity-30 transition-colors cursor-pointer"
                       title="Decrease quantity"
                     >
                       <Minus className="size-3.5" />
@@ -661,7 +661,7 @@ function ProductDetailsPage() {
                     <button
                       type="button"
                       onClick={() => setQuantity((q) => q + 1)}
-                      className="flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-accent transition-colors cursor-pointer"
+                      className="flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-accent transition-colors cursor-pointer"
                       title="Increase quantity"
                     >
                       <Plus className="size-3.5" />
@@ -677,11 +677,11 @@ function ProductDetailsPage() {
 
               {/* Action Buttons */}
               <div className="space-y-3 pt-2">
-                <div className="flex flex-col sm:flex-row items-center gap-3">
+                <div className="flex flex-col xl:flex-row items-center gap-3">
                   <button
                     type="button"
                     onClick={handleBuyNow}
-                    className="clay-primary liquid-btn w-full sm:flex-1 rounded-full py-4 px-6 text-sm sm:text-base font-bold text-center shadow-lg hover:scale-102 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    className="clay-primary liquid-btn w-full xl:flex-1 rounded-full py-4 px-6 text-sm sm:text-base font-bold text-center shadow-lg hover:scale-102 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Sparkles className="size-4" />
                     <span>Buy Now — ₹{totalPrice.toLocaleString("en-IN")}</span>
@@ -690,7 +690,7 @@ function ProductDetailsPage() {
                   <button
                     type="button"
                     onClick={handleAddToCart}
-                    className={`w-full sm:flex-1 rounded-full py-4 px-6 text-sm sm:text-base font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer ${
+                    className={`w-full xl:flex-1 rounded-full py-4 px-6 text-sm sm:text-base font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer ${
                       added
                         ? "bg-emerald-600 text-white shadow-emerald-200"
                         : "clay text-lilac-deep hover:bg-white/60"
@@ -741,12 +741,13 @@ function ProductDetailsPage() {
         </section>
 
         {/* ── Product Information Tabs ── */}
-        <section id="product-tabs" className="mx-auto max-w-7xl px-4 py-12 scroll-mt-24">
+        <section id="product-tabs" className="mx-auto max-w-7xl px-4 py-12 scroll-mt-2">
           <div className="liquid-glass rounded-3xl p-6 sm:p-8 shadow-xl border border-white/60">
             {/* Tab Navigation */}
-            <div className="flex items-center gap-2 border-b border-border/40 pb-4 overflow-x-auto scrollbar-none">
+            <div className="detail-options flex flex-wrap items-center gap-2 border-b pb-4">
               <button
                 type="button"
+                aria-pressed={activeTab === "details"}
                 onClick={() => setActiveTab("details")}
                 className={`rounded-full px-5 py-2 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                   activeTab === "details"
@@ -754,10 +755,11 @@ function ProductDetailsPage() {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                Artisanal Specifications
+                Details
               </button>
               <button
                 type="button"
+                aria-pressed={activeTab === "custom"}
                 onClick={() => setActiveTab("custom")}
                 className={`rounded-full px-5 py-2 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                   activeTab === "custom"
@@ -765,10 +767,11 @@ function ProductDetailsPage() {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                Customization Guide
+                Personalise
               </button>
               <button
                 type="button"
+                aria-pressed={activeTab === "care"}
                 onClick={() => setActiveTab("care")}
                 className={`rounded-full px-5 py-2 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                   activeTab === "care"
@@ -776,10 +779,11 @@ function ProductDetailsPage() {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                Wash &amp; Care
+                Care
               </button>
               <button
                 type="button"
+                aria-pressed={activeTab === "shipping"}
                 onClick={() => setActiveTab("shipping")}
                 className={`rounded-full px-5 py-2 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                   activeTab === "shipping"
@@ -787,10 +791,11 @@ function ProductDetailsPage() {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                Packaging &amp; Delivery
+                Delivery
               </button>
               <button
                 type="button"
+                aria-pressed={activeTab === "reviews"}
                 onClick={() => setActiveTab("reviews")}
                 className={`rounded-full px-5 py-2 text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                   activeTab === "reviews"
@@ -798,7 +803,7 @@ function ProductDetailsPage() {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <span>Patron Reviews</span>
+                <span>Reviews</span>
                 <span
                   className={`text-[10px] px-1.5 py-0.2 rounded-full font-extrabold ${
                     activeTab === "reviews"
@@ -899,9 +904,7 @@ function ProductDetailsPage() {
 
               {activeTab === "care" && (
                 <div className="space-y-4">
-                  <h3 className="font-display text-xl font-bold text-lilac-deep">
-                    Wash &amp; Care Guide
-                  </h3>
+                  <h3 className="font-display text-xl font-bold text-lilac-deep">Care Guide</h3>
                   <p className="text-sm text-muted-foreground">
                     Because your crochet piece is stitched from pure milk cotton, it can last for
                     decades with simple, gentle care:
@@ -1154,7 +1157,7 @@ function ProductDetailsPage() {
         )}
 
         {/* ── Sticky Mobile Bar ── */}
-        <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-border/40 p-3 pb-safe shadow-2xl lg:hidden">
+        <div className="product-dock fixed bottom-0 inset-x-0 z-40 border-t bg-white/95 p-3 shadow-2xl backdrop-blur-xl lg:hidden">
           <div className="mx-auto flex max-w-md items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <img
@@ -1174,7 +1177,7 @@ function ProductDetailsPage() {
               <button
                 type="button"
                 onClick={handleAddToCart}
-                className={`rounded-full p-2.5 text-xs font-bold transition-all ${
+                className={`grid size-11 place-items-center rounded-full text-xs font-bold transition-all ${
                   added ? "bg-emerald-600 text-white" : "clay text-lilac-deep hover:bg-white/60"
                 }`}
                 title="Add to Basket"
@@ -1194,180 +1197,146 @@ function ProductDetailsPage() {
         </div>
 
         {/* ── Add Review Modal ── */}
-        {isAddReviewOpen && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200 overflow-y-auto"
-            onClick={() => setIsAddReviewOpen(false)}
-          >
-            <div
-              className="relative w-full max-w-lg rounded-3xl bg-white/95 backdrop-blur-xl border border-white/80 p-6 sm:p-8 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200 my-8"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Modal Header */}
-              <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
-                <div className="flex items-center gap-3">
-                  <div className="size-11 rounded-2xl bg-gradient-to-tr from-amber-100 to-purple-100 border border-purple-200 flex items-center justify-center text-primary shadow-xs">
-                    <PenLine className="size-5 text-lilac-deep" />
+        <Dialog open={isAddReviewOpen} onOpenChange={setIsAddReviewOpen}>
+          <DialogContent className="shop-dialog review-dialog">
+            <div className="pr-9">
+              <DialogTitle>Write a review</DialogTitle>
+              <DialogDescription className="mt-1">For {product.name}</DialogDescription>
+            </div>
+            {/* Form */}
+            <form onSubmit={handleReviewSubmit} className="space-y-4">
+              {/* Rating Picker */}
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                  Your Rating <span className="text-rose-500">*</span>
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center">
+                    {[1, 2, 3, 4, 5].map((star) => {
+                      const isFilled =
+                        reviewHoverRating > 0 ? star <= reviewHoverRating : star <= reviewRating;
+                      return (
+                        <button
+                          key={star}
+                          aria-pressed={reviewRating === star}
+                          type="button"
+                          onClick={() => setReviewRating(star)}
+                          onMouseEnter={() => setReviewHoverRating(star)}
+                          onMouseLeave={() => setReviewHoverRating(0)}
+                          className="grid size-11 place-items-center rounded-lg hover:scale-110 active:scale-95 transition-all cursor-pointer"
+                          title={`${star} Star${star > 1 ? "s" : ""}`}
+                        >
+                          <Star
+                            className={`size-7 ${
+                              isFilled
+                                ? "fill-amber-400 text-amber-400 filter drop-shadow-xs"
+                                : "fill-slate-100 text-slate-300"
+                            }`}
+                          />
+                        </button>
+                      );
+                    })}
                   </div>
-                  <div>
-                    <h3 className="font-display text-xl font-bold text-lilac-deep">
-                      Write a Royal Review
-                    </h3>
-                    <p className="text-xs text-muted-foreground">
-                      For <span className="font-bold text-foreground">{product.name}</span>
-                    </p>
-                  </div>
+                  <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full ml-2">
+                    {reviewHoverRating > 0 ? reviewHoverRating : reviewRating} of 5 Stars
+                  </span>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => setIsAddReviewOpen(false)}
-                  className="rounded-full p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                  title="Close modal"
-                >
-                  <X className="size-5" />
-                </button>
               </div>
 
-              {/* Form */}
-              <form onSubmit={handleReviewSubmit} className="space-y-4">
-                {/* Rating Picker */}
+              {/* Name / Handle */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                    Your Rating <span className="text-rose-500">*</span>
+                  <label
+                    htmlFor="review-author"
+                    className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5"
+                  >
+                    Your Name / Handle
                   </label>
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-1.5">
-                      {[1, 2, 3, 4, 5].map((star) => {
-                        const isFilled =
-                          reviewHoverRating > 0 ? star <= reviewHoverRating : star <= reviewRating;
-                        return (
-                          <button
-                            key={star}
-                            type="button"
-                            onClick={() => setReviewRating(star)}
-                            onMouseEnter={() => setReviewHoverRating(star)}
-                            onMouseLeave={() => setReviewHoverRating(0)}
-                            className="p-1 rounded-lg hover:scale-110 active:scale-95 transition-all cursor-pointer"
-                            title={`${star} Star${star > 1 ? "s" : ""}`}
-                          >
-                            <Star
-                              className={`size-7 ${
-                                isFilled
-                                  ? "fill-amber-400 text-amber-400 filter drop-shadow-xs"
-                                  : "fill-slate-100 text-slate-300"
-                              }`}
-                            />
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full ml-2">
-                      {reviewHoverRating > 0 ? reviewHoverRating : reviewRating} of 5 Stars
-                    </span>
-                  </div>
-                </div>
-
-                {/* Name / Handle */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                      Your Name / Handle
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="@your_insta or Name"
-                      value={reviewAuthor}
-                      onChange={(e) => setReviewAuthor(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:bg-white focus:border-lilac-deep focus:ring-3 focus:ring-lilac-deep/15 transition-all"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                      City / Location
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Mumbai, Bengaluru"
-                      value={reviewLocation}
-                      onChange={(e) => setReviewLocation(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:bg-white focus:border-lilac-deep focus:ring-3 focus:ring-lilac-deep/15 transition-all"
-                    />
-                  </div>
-                </div>
-
-                {/* Review Text */}
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                    Your Review &amp; Experience <span className="text-rose-500">*</span>
-                  </label>
-                  <textarea
-                    rows={4}
-                    required
-                    placeholder="Tell us about the yarn quality, detailing, packaging, unboxing smile, or gift recipient reaction..."
-                    value={reviewText}
-                    onChange={(e) => setReviewText(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:bg-white focus:border-lilac-deep focus:ring-3 focus:ring-lilac-deep/15 transition-all resize-none"
+                  <input
+                    id="review-author"
+                    type="text"
+                    placeholder="@your_insta or Name"
+                    value={reviewAuthor}
+                    onChange={(e) => setReviewAuthor(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:bg-white focus:border-lilac-deep focus:ring-3 focus:ring-lilac-deep/15 transition-all"
                   />
                 </div>
 
-                {/* Actions */}
-                <div className="pt-2 flex items-center justify-end gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setIsAddReviewOpen(false)}
-                    className="clay rounded-full px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                <div>
+                  <label
+                    htmlFor="review-city"
+                    className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5"
                   >
-                    Cancel
-                  </button>
-
-                  <button
-                    type="submit"
-                    disabled={isSubmittingReview}
-                    className="clay-primary liquid-btn inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-bold shadow-md cursor-pointer disabled:opacity-50"
-                  >
-                    <Sparkles className="size-3.5 text-amber-300" />
-                    <span>{isSubmittingReview ? "Submitting..." : "Publish Review"}</span>
-                  </button>
+                    City / Location
+                  </label>
+                  <input
+                    id="review-city"
+                    type="text"
+                    placeholder="e.g. Mumbai, Bengaluru"
+                    value={reviewLocation}
+                    onChange={(e) => setReviewLocation(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:bg-white focus:border-lilac-deep focus:ring-3 focus:ring-lilac-deep/15 transition-all"
+                  />
                 </div>
-              </form>
-            </div>
-          </div>
-        )}
+              </div>
 
-        {/* ── Zoom Lightbox Modal ── */}
-        {isZoomOpen && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in duration-200"
-            onClick={() => setIsZoomOpen(false)}
-          >
-            <button
-              type="button"
-              onClick={() => setIsZoomOpen(false)}
-              className="absolute top-6 right-6 z-50 flex size-10 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/40 transition-all cursor-pointer"
-              title="Close modal"
-            >
-              <X className="size-6" />
-            </button>
+              {/* Review Text */}
+              <div>
+                <label
+                  htmlFor="review-text"
+                  className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5"
+                >
+                  Your Review &amp; Experience <span className="text-rose-500">*</span>
+                </label>
+                <textarea
+                  id="review-text"
+                  rows={4}
+                  required
+                  placeholder="What did you like? What could be better?"
+                  value={reviewText}
+                  onChange={(e) => setReviewText(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:bg-white focus:border-lilac-deep focus:ring-3 focus:ring-lilac-deep/15 transition-all resize-none"
+                />
+              </div>
 
-            <div
-              className="relative max-w-4xl max-h-[85vh] overflow-hidden rounded-3xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <img
-                src={currentImage}
-                alt={product.name}
-                className="max-h-[85vh] w-auto rounded-3xl object-contain shadow-2xl"
-              />
-              {images.length > 1 && (
-                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/60 backdrop-blur-md px-4 py-1.5 rounded-full text-white text-xs font-bold">
-                  {activeImageIndex + 1} / {images.length}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
+              {/* Actions */}
+              <div className="pt-2 flex flex-wrap items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setIsAddReviewOpen(false)}
+                  className="clay rounded-full px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={isSubmittingReview}
+                  className="clay-primary liquid-btn inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-bold shadow-md cursor-pointer disabled:opacity-50"
+                >
+                  <Sparkles className="size-3.5 text-amber-300" />
+                  <span>{isSubmittingReview ? "Submitting..." : "Publish Review"}</span>
+                </button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+        <Dialog open={isZoomOpen} onOpenChange={setIsZoomOpen}>
+          <DialogContent className="photo-dialog">
+            <DialogTitle className="sr-only">{product.name}</DialogTitle>
+            <DialogDescription className="sr-only">Enlarged product photo</DialogDescription>
+            <img
+              src={currentImage}
+              alt={product.name}
+              className="mx-auto max-h-[88dvh] rounded-3xl object-contain"
+            />
+            {images.length > 1 && (
+              <span className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-4 py-1.5 text-xs font-bold text-white">
+                {activeImageIndex + 1} / {images.length}
+              </span>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </SiteLayout>
   );

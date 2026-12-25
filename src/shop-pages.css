@@ -1,0 +1,376 @@
+/* Shared reading rhythm for the store, help pages and account screens. */
+.storefront main {
+  overflow-wrap: anywhere;
+}
+.storefront main > :is(.py-12, .py-16):first-child,
+.page-intro ~ :is(.py-16, .py-10) {
+  padding-block: clamp(20px, 3vw, 44px);
+}
+.page-intro + .filter-row {
+  margin: 8px auto 0;
+  padding-inline: 12px;
+}
+.storefront main :is(.sheen-text, h2.font-display, h3.font-display) {
+  font-family: var(--serif);
+  letter-spacing: -0.035em;
+  font-weight: 550;
+  line-height: 1.18;
+  color: var(--plum);
+}
+.storefront .sheen-text {
+  animation: none;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+.storefront main :is(div.liquid-glass, .skeu-card, .product-tile) {
+  background: linear-gradient(135deg, #fffffff5, #fcf8ffed);
+  border: 1px solid #fff;
+  border-radius: 26px;
+  box-shadow:
+    0 0 0 1px #63368412,
+    inset 0 2px 4px white,
+    0 12px 32px -16px #52227230;
+}
+.storefront .clay-primary {
+  background: linear-gradient(145deg, #8a52b5, #6b3595);
+  color: white;
+  box-shadow:
+    inset 0 1px 2px #ffffff73,
+    0 4px 12px #71369424;
+}
+.storefront .clay {
+  background: #f4edf9;
+  box-shadow: inset 0 0 0 1px #76449515;
+}
+.storefront .liquid-btn::before {
+  display: none;
+}
+.storefront :is(.clay, .clay-primary).rounded-full:not(.hidden) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+.storefront article > section p {
+  line-height: 1.75;
+}
+.storefront main article.mx-auto {
+  max-width: 50rem;
+}
+.storefront main .product-tile {
+  transition:
+    box-shadow 0.3s,
+    transform 0.3s;
+}
+.storefront main .product-tile img {
+  box-shadow: none;
+  border-radius: 19px;
+}
+.storefront main .product-tile .product-buttons > button {
+  padding-inline: 10px;
+  min-height: 44px;
+}
+@media (hover: hover) {
+  .storefront main .product-tile:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 16px 32px -14px #64377c43;
+  }
+}
+.storefront main :is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select),
+.workshop :is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  line-height: 1.4;
+  background-color: #fff;
+  border-color: #e3d7eb;
+  scroll-margin-block: 16px;
+}
+.storefront main :is(input, textarea, select):focus,
+.workshop :is(input, textarea, select):focus {
+  outline: 2px solid var(--grape);
+  outline-offset: 1px;
+}
+@media (pointer: coarse), (max-width: 1023px) {
+  :is(.storefront main, .workshop) :is(input, select, textarea) {
+    font-size: max(16px, 1rem);
+  }
+}
+@media (max-width: 639px) {
+  .storefront main :is(div.liquid-glass, .skeu-card):is(.p-6, .p-8) {
+    padding: clamp(16px, 5vw, 24px);
+  }
+  .storefront main .liquid-glass:is(.my-10, .my-12) {
+    margin-block: 16px;
+  }
+  .storefront main .liquid-glass h2 {
+    text-wrap: balance;
+  }
+  .storefront main .liquid-glass :is(form, .grid) > * {
+    min-width: 0;
+  }
+  .storefront main > article.mx-auto .liquid-glass {
+    padding: 20px;
+  }
+}
+/* Let the checkout columns shrink to the viewport even with a long item name. */
+[data-page="checkout"] main .grid > *,
+[data-page="checkout"] main .flex > :is(div, form) {
+  min-width: 0;
+}
+[data-page="checkout"] main .liquid-glass > .flex {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+[data-page="checkout"] main .liquid-glass > .flex > .size-8 + div {
+  flex: 1;
+}
+[data-page="checkout"] main button {
+  min-height: 44px;
+}
+[data-page="checkout"] main button[title] {
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  min-height: 38px;
+}
+[data-page="checkout"] main .divide-y > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+}
+[data-page="checkout"] main .divide-y h4 {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-page="checkout"] main form.flex > div > svg {
+  top: 15px;
+}
+@media (max-width: 420px) {
+  [data-page="checkout"] main .divide-y > div {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+  [data-page="checkout"] main .divide-y .text-right {
+    grid-column: 2;
+    text-align: left;
+  }
+  [data-page="checkout"] main .divide-y img {
+    width: 44px;
+    height: 44px;
+  }
+  [data-page="checkout"] main form.flex {
+    flex-wrap: wrap;
+  }
+  [data-page="checkout"] main form.flex > div {
+    flex-basis: 100%;
+  }
+  [data-page="checkout"] main form.flex > button {
+    width: 100%;
+  }
+}
+
+.product-dock {
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+.product-showcase > * {
+  min-width: 0;
+}
+.product-showcase button[title],
+[data-page="product"] main :is(a, button).liquid-glass {
+  min-height: 44px;
+  min-width: 44px;
+}
+.detail-options button {
+  min-height: 44px;
+  padding: 8px 15px;
+  justify-content: center;
+}
+.review-dialog :is(input, textarea) {
+  min-height: 44px;
+  font-size: 16px;
+}
+.review-dialog form button {
+  min-height: 44px;
+}
+.review-dialog {
+  overflow-wrap: anywhere;
+}
+.photo-dialog {
+  display: block;
+  width: 94vw;
+  max-width: 60rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.photo-dialog > button {
+  background: #fff;
+  opacity: 1;
+  padding: 14px;
+  border-radius: 50%;
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .product-showcase > :first-child {
+    position: sticky;
+    top: var(--nav);
+  }
+}
+@media (max-width: 639px) {
+  .detail-options {
+    gap: 5px;
+  }
+  .detail-options button {
+    flex: 1 0 auto;
+    padding: 8px 10px;
+    background-color: #f5eff9;
+  }
+  [data-page="product"] #product-tabs {
+    padding-top: 16px;
+  }
+  .product-showcase > :first-child {
+    display: contents;
+  }
+  .product-showcase > :first-child > .grid {
+    order: 2;
+  }
+  .product-showcase > :first-child > .liquid-glass {
+    padding: 7px;
+  }
+  .product-showcase > :first-child > .liquid-glass > div {
+    border-radius: 20px;
+  }
+}
+@media (max-height: 500px) {
+  .product-dock {
+    padding-top: 6px;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom));
+  }
+  .product-showcase > :first-child {
+    position: relative;
+    top: auto;
+  }
+}
+
+.account-home .filter-row {
+  display: none;
+}
+.account-home .text-slate-400 {
+  color: #647087;
+}
+.account-home .shadow-xl {
+  box-shadow: 0 8px 32px -16px #48246038;
+}
+.account-home .grid > * {
+  min-width: 0;
+}
+.workshop {
+  overflow-wrap: anywhere;
+}
+.workshop main :is(.flex, .grid) > :is(div, span, form, label) {
+  min-width: 0;
+}
+.workshop .liquid-glass {
+  background: white;
+  border-color: #eee9f2;
+  box-shadow: 0 2px 8px #3a204609;
+  backdrop-filter: none;
+  border-radius: 18px;
+}
+.workshop :is(button, a) {
+  min-height: 36px;
+}
+.workshop button:has(> svg:only-child) {
+  min-width: 36px;
+}
+.workshop header .clay {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.workshop main h2 {
+  letter-spacing: -0.035em;
+  color: var(--plum);
+}
+.workshop input + svg {
+  pointer-events: none;
+}
+@media (max-width: 1023px) {
+  .account-home .filter-row {
+    display: flex;
+  }
+  .account-home .filter-row button {
+    flex: 1 0 auto;
+    padding-inline: 10px;
+    justify-content: center;
+  }
+  .account-home .account-summary {
+    width: 100%;
+    max-width: 32rem;
+    margin-inline: auto;
+  }
+  .workshop main .flex:has(> button) {
+    flex-wrap: wrap;
+  }
+  .workshop main :is(button, a) {
+    min-height: 42px;
+  }
+  .workshop header {
+    gap: 8px;
+  }
+}
+@media (max-width: 639px) {
+  .workshop main :is(.p-6, .p-5),
+  .account-home :is(.p-6, .p-8) {
+    padding: 16px;
+  }
+  .workshop main :is(.text-xs, .text-sm) {
+    line-height: 1.5;
+  }
+  .workshop main form {
+    min-width: 0;
+  }
+  .workshop main .grid {
+    column-gap: 10px;
+  }
+  .workshop main :is(h2, h3) {
+    text-wrap: balance;
+  }
+  .account-home .filter-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .account-home .pill {
+    font-size: 14px;
+    padding-inline: 14px;
+    min-height: 44px;
+  }
+}
+@media (max-height: 500px) {
+  .workshop > label,
+  .workshop header {
+    position: static;
+  }
+}
+[data-page="orders"] main button {
+  min-height: 44px;
+}
+[data-page="orders"] main article {
+  overflow-wrap: anywhere;
+}
+[data-page="orders"] main .grid > * {
+  min-width: 0;
+}
+:is([data-page="login"], [data-page="checkout"]) main .rounded-full > button {
+  min-height: 44px;
+}
+@media (max-width: 639px) {
+  [data-page="checkout"] main > div > .flex:first-child {
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+  }
+  [data-page="checkout"] main .grid {
+    row-gap: 18px;
+  }
+}

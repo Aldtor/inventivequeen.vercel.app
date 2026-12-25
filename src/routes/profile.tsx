@@ -59,7 +59,7 @@ export const Route = createFileRoute("/profile")({
   },
   head: () => ({
     meta: [
-      { title: "Royal Patron Lounge & Account — Inventive Queen" },
+      { title: "My profile — Inventive Queen" },
       {
         name: "description",
         content:
@@ -316,7 +316,7 @@ function ProfilePage() {
         data: { avatar_id: presetId },
       });
       await refreshUserData();
-      toast.success("Royal atelier avatar updated!");
+      toast.success("Profile picture updated.");
     } catch (err: unknown) {
       console.error("Failed to update avatar:", err);
     }
@@ -389,7 +389,7 @@ function ProfilePage() {
 
       setFeedback({
         type: "success",
-        message: "Royal profile details & delivery address vault saved successfully!",
+        message: "Profile and address saved.",
       });
       toast.success("Profile & Delivery Address saved!");
     } catch (err: unknown) {
@@ -541,9 +541,7 @@ function ProfilePage() {
           <div className="size-16 rounded-3xl bg-lilac/20 text-lilac-deep flex items-center justify-center mb-4 text-3xl shadow-inner">
             <Crown className="size-8 animate-pulse text-lilac-deep" />
           </div>
-          <h2 className="font-display text-xl font-bold text-slate-800">
-            Opening Royal Patron Lounge...
-          </h2>
+          <h2 className="font-display text-xl font-bold text-slate-800">Opening your account…</h2>
           <p className="text-xs text-slate-500 mt-1">Connecting to your secure atelier account</p>
         </div>
       </SiteLayout>
@@ -553,17 +551,14 @@ function ProfilePage() {
   if (!user) {
     return (
       <SiteLayout>
-        <div className="min-h-[75vh] flex items-center justify-center p-4 bg-slate-50/50">
-          <div className="max-w-md w-full rounded-3xl border border-lilac-deep/20 bg-white p-8 text-center shadow-xl">
+        <div className="mx-auto flex items-center justify-center px-4 py-10">
+          <div className="liquid-glass max-w-md w-full p-8 text-center">
             <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-lilac-deep/10 text-lilac-deep">
               <Crown className="size-8 text-lilac-deep" />
             </div>
-            <h2 className="font-display text-2xl font-black text-slate-800">
-              Royal Patron Authentication
-            </h2>
+            <h1 className="shop-serif text-3xl">My profile</h1>
             <p className="mt-2 text-sm text-slate-500 leading-relaxed">
-              Please sign in to your Inventive Queen account to access your personal amigurumi
-              commissions, delivery address vault, and exclusive perks.
+              Sign in to manage your address, track your orders and view your coupons.
             </p>
             <div className="mt-6 flex flex-col gap-3">
               <Link
@@ -572,13 +567,13 @@ function ProfilePage() {
                 className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-lilac-deep py-3.5 text-sm font-bold text-white shadow-md hover:bg-lilac-deep/90 transition-all hover:scale-102"
               >
                 <User className="size-4" />
-                Sign In to Patron Lounge
+                Sign in
               </Link>
               <Link
                 to="/"
                 className="text-xs font-semibold text-slate-500 hover:text-lilac-deep transition-colors py-1.5"
               >
-                ← Return to Atelier Storefront
+                ← Back to the shop
               </Link>
             </div>
           </div>
@@ -624,55 +619,48 @@ function ProfilePage() {
 
   return (
     <SiteLayout>
-      <div className="min-h-screen bg-gradient-to-b from-purple-50/60 via-white to-purple-50/40 py-8 px-4 sm:px-6 lg:px-8">
+      <div className="account-home py-5 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-6xl">
-          {/* Top Royal Welcome Banner */}
-          <div className="mb-6 overflow-hidden rounded-3xl border border-white/60 bg-gradient-to-r from-lilac-deep via-purple-700 to-primary p-6 text-white shadow-xl relative">
-            <div className="absolute -top-12 -right-12 size-40 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-            <div className="absolute top-2 right-4 text-white/10 select-none pointer-events-none">
-              <Crown className="size-24" />
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <span className="kicker">
+                <Crown size={16} />
+                My account
+              </span>
+              <h1 className="shop-serif mt-2 text-3xl sm:text-4xl">Hi, {displayName}!</h1>
             </div>
-
-            <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-200 mb-1">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Sparkles className="size-3.5" /> ROYAL ATELIER PATRON PORTAL
-                  </span>
-                  <span>·</span>
-                  <span className="text-white/80">MEMBER ID: {patronIdShort}</span>
-                </div>
-                <h1 className="font-display text-2xl sm:text-3xl font-black text-white flex items-center gap-2.5">
-                  <span>Welcome, {displayName}!</span>
-                  <Crown className="size-6 text-amber-300 inline shrink-0" />
-                </h1>
-                <p className="text-xs sm:text-sm text-white/85 mt-1 max-w-2xl leading-relaxed">
-                  Manage your bespoke amigurumi crafting pipeline, 1-click delivery address vault,
-                  exclusive discount coupons, and royal credentials.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  to="/checkout"
-                  className="rounded-full bg-white/20 hover:bg-white/30 text-white border border-white/40 px-4 py-2 text-xs font-bold transition-all shadow-xs inline-flex items-center gap-1.5"
-                >
-                  <ShoppingBag className="size-3.5" />
-                  <span>My Basket</span>
+            <div className="flex flex-wrap gap-2">
+              <Link to="/checkout" className="pill frost">
+                <ShoppingBag />
+                Basket
+              </Link>
+              {isAdmin && (
+                <Link to="/admin" search={{ tab: "overview" }} className="pill frost">
+                  <Crown />
+                  Dashboard
                 </Link>
-                {isAdmin && (
-                  <Link
-                    to="/admin"
-                    search={{ tab: "overview" }}
-                    className="rounded-full bg-amber-400 text-amber-950 px-4 py-2 text-xs font-black shadow-md hover:bg-amber-300 transition-all inline-flex items-center gap-1.5"
-                  >
-                    <Crown className="size-3.5 text-amber-950" /> CMS Portal
-                  </Link>
-                )}
-              </div>
+              )}
             </div>
           </div>
-
+          <nav aria-label="Account sections" className="filter-row mb-5 lg:hidden">
+            {(["profile", "orders", "perks", "security"] as const).map((tab) => (
+              <button
+                type="button"
+                key={tab}
+                aria-pressed={activeTab === tab}
+                onClick={() => {
+                  setActiveTab(tab);
+                  setFeedback(null);
+                }}
+              >
+                {
+                  { profile: "Profile", orders: "Orders", perks: "Coupons", security: "Security" }[
+                    tab
+                  ]
+                }
+              </button>
+            ))}
+          </nav>
           {/* Feedback Alert */}
           {feedback && (
             <div
@@ -703,7 +691,7 @@ function ProfilePage() {
             {/* ============================================================ */}
             {/* LEFT COLUMN: Unified Sticky Royal Patron Passport (4 Cols)   */}
             {/* ============================================================ */}
-            <div className="lg:col-span-4 lg:sticky lg:top-24 space-y-4">
+            <div className="account-summary order-last lg:order-first lg:col-span-4 space-y-4">
               <div className="overflow-hidden rounded-3xl border border-lilac/30 bg-white shadow-xl">
                 {/* Passport Card Top Banner */}
                 <div className="bg-gradient-to-br from-purple-100/70 via-lilac/20 to-pink-50 p-6 border-b border-slate-100 text-center relative">
@@ -725,7 +713,7 @@ function ProfilePage() {
                       type="button"
                       onClick={() => setShowAvatarPicker(!showAvatarPicker)}
                       className="absolute -bottom-1 -right-1 size-8 rounded-full bg-lilac-deep text-white flex items-center justify-center text-xs shadow-md border-2 border-white hover:bg-lilac-deep/90 transition-all cursor-pointer"
-                      title="Change Royal Avatar"
+                      title="Change profile picture"
                     >
                       <Palette className="size-3.5" />
                     </button>
@@ -735,7 +723,7 @@ function ProfilePage() {
                   {showAvatarPicker && (
                     <div className="mb-4 rounded-2xl bg-white p-3 shadow-lg border border-lilac/40 animate-in fade-in zoom-in-95 duration-200">
                       <div className="text-xs font-bold text-slate-700 mb-2">
-                        Choose Your Royal Atelier Avatar
+                        Choose a profile picture
                       </div>
                       <div className="grid grid-cols-3 gap-2">
                         {AVATAR_PRESETS.map((preset) => (
@@ -860,7 +848,7 @@ function ProfilePage() {
                 </div>
 
                 {/* Navigation Menu Buttons */}
-                <div className="p-3 space-y-1.5">
+                <div className="hidden lg:block p-3 space-y-1.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -876,7 +864,7 @@ function ProfilePage() {
                     <div className="flex items-center gap-3">
                       <User className="size-4 shrink-0" />
                       <div className="text-left">
-                        <div>Profile & Address Vault</div>
+                        <div>Profile & address</div>
                         <div
                           className={`text-[10px] font-normal ${activeTab === "profile" ? "text-white/80" : "text-slate-400"}`}
                         >
@@ -902,7 +890,7 @@ function ProfilePage() {
                     <div className="flex items-center gap-3">
                       <ShoppingBag className="size-4 shrink-0" />
                       <div className="text-left">
-                        <div>Atelier Orders & Tracking</div>
+                        <div>Orders & tracking</div>
                         <div
                           className={`text-[10px] font-normal ${activeTab === "orders" ? "text-white/80" : "text-slate-400"}`}
                         >
@@ -936,7 +924,7 @@ function ProfilePage() {
                     <div className="flex items-center gap-3">
                       <Gift className="size-4 shrink-0" />
                       <div className="text-left">
-                        <div>Royal Perks & Coupons</div>
+                        <div>Perks & coupons</div>
                         <div
                           className={`text-[10px] font-normal ${activeTab === "perks" ? "text-white/80" : "text-slate-400"}`}
                         >
@@ -990,7 +978,7 @@ function ProfilePage() {
                     className="w-full flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                   >
                     <LogOut className="size-3.5" />
-                    <span>Sign Out of Royal Account</span>
+                    <span>Sign out</span>
                   </button>
 
                   <div className="text-center">
@@ -1009,7 +997,7 @@ function ProfilePage() {
             {/* ============================================================ */}
             {/* RIGHT COLUMN: Active Tab Content Area (8 Cols)               */}
             {/* ============================================================ */}
-            <div className="lg:col-span-8">
+            <div className="min-w-0 lg:col-span-8">
               {/* ============================================================ */}
               {/* TAB 1: PROFILE & DELIVERY ADDRESS VAULT                      */}
               {/* ============================================================ */}
@@ -1024,7 +1012,7 @@ function ProfilePage() {
                         </div>
                         <div>
                           <h3 className="font-display text-lg font-bold text-slate-800">
-                            Patron Identity Details
+                            Your details
                           </h3>
                           <p className="text-xs text-slate-500">
                             Your royal name and phone number for parcel dispatches and order
@@ -1096,21 +1084,17 @@ function ProfilePage() {
                           </label>
                           <div className="relative">
                             <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
-                            <input
+                            <output
                               id={emailId}
-                              type="email"
-                              value={userEmail}
-                              disabled
-                              className="w-full rounded-2xl border border-slate-200 bg-slate-100/80 py-3 pl-10 pr-10 text-sm font-medium text-slate-500 cursor-not-allowed shadow-2xs"
-                            />
+                              className="block w-full rounded-2xl border border-slate-200 bg-slate-50 py-3 px-10 text-sm font-medium text-slate-600"
+                            >
+                              {userEmail}
+                            </output>
                             <Lock className="absolute right-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
                           </div>
                           <p className="mt-1 text-[11px] text-slate-400 flex items-center gap-1">
                             <ShieldCheck className="size-3 text-emerald-600" />
-                            <span>
-                              Protected by Supabase cryptographic authentication. Cannot be modified
-                              directly.
-                            </span>
+                            <span>This is the email you use to sign in.</span>
                           </p>
                         </div>
                       </div>
@@ -1125,7 +1109,7 @@ function ProfilePage() {
                         <div>
                           <div className="flex items-center gap-2">
                             <h3 className="font-display text-lg font-bold text-slate-800">
-                              Default Atelier Delivery Address Vault
+                              Delivery address
                             </h3>
                             <span className="rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black px-2 py-0.5">
                               1-Click Checkout
@@ -1253,7 +1237,7 @@ function ProfilePage() {
                     <div className="p-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
                       <span className="text-xs text-slate-400 flex items-center gap-1.5">
                         <Sparkles className="size-3.5 text-amber-500" />
-                        <span>Address vault auto-syncs with your checkout basket</span>
+                        <span>Your saved address is available at checkout.</span>
                       </span>
 
                       <button
@@ -1269,7 +1253,7 @@ function ProfilePage() {
                         ) : (
                           <>
                             <Save className="size-4" />
-                            <span>Save Royal Profile & Address</span>
+                            <span>Save changes</span>
                           </>
                         )}
                       </button>
@@ -1287,7 +1271,7 @@ function ProfilePage() {
                     <div>
                       <h3 className="font-display text-xl font-black text-slate-900 flex items-center gap-2">
                         <Package className="size-5 text-lilac-deep" />
-                        <span>Atelier Commissions & Orders</span>
+                        <span>Your orders</span>
                         <span className="rounded-full bg-lilac/20 text-lilac-deep text-xs font-black px-2.5 py-0.5">
                           {orders.length} Total
                         </span>
@@ -1363,20 +1347,14 @@ function ProfilePage() {
                                 </div>
                                 <span
                                   className={`inline-block text-[11px] font-bold rounded-full px-2.5 py-0.5 border ${
-                                    order.payment_status === "paid" ||
-                                    ["confirmed", "crafting", "shipped", "delivered"].includes(
-                                      order.status,
-                                    )
+                                    order.payment_status === "paid"
                                       ? "bg-emerald-50 text-emerald-800 border-emerald-200"
                                       : order.payment_status === "pending"
                                         ? "bg-amber-50 text-amber-800 border-amber-200"
                                         : "bg-rose-50 text-rose-800 border-rose-200"
                                   }`}
                                 >
-                                  {order.payment_status === "paid" ||
-                                  ["confirmed", "crafting", "shipped", "delivered"].includes(
-                                    order.status,
-                                  ) ? (
+                                  {order.payment_status === "paid" ? (
                                     <span className="inline-flex items-center gap-1">
                                       <Check className="size-3" /> Paid via Razorpay
                                     </span>
@@ -1388,11 +1366,7 @@ function ProfilePage() {
                             </div>
 
                             {/* Status Timeline Bar (Only for paid orders) */}
-                            {(order.payment_status === "paid" ||
-                              ["confirmed", "crafting", "shipped", "delivered"].includes(
-                                order.status,
-                              )) &&
-                            order.status !== "cancelled" ? (
+                            {order.payment_status === "paid" && order.status !== "cancelled" ? (
                               <div className="mb-4 bg-slate-50/80 rounded-2xl p-4 border border-slate-100">
                                 <div className="flex items-center justify-between text-xs font-bold text-slate-700 mb-2">
                                   <span
@@ -1404,7 +1378,7 @@ function ProfilePage() {
                                   <span className="text-slate-400">Step {stepIndex} of 4</span>
                                 </div>
 
-                                <div className="grid grid-cols-4 gap-2 mt-2">
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
                                   {["Placed", "Crafting", "Dispatched", "Delivered"].map(
                                     (lbl, idx) => (
                                       <div key={lbl} className="text-center">
@@ -1532,7 +1506,7 @@ function ProfilePage() {
                         <Package className="size-8" />
                       </div>
                       <h4 className="font-display text-lg font-bold text-slate-800">
-                        No Royal Commissions Placed Yet
+                        No orders yet
                       </h4>
                       <p className="mt-1.5 text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
                         Every amigurumi doll, bouquet, and plushie is handcrafted to order in pure
@@ -1572,10 +1546,10 @@ function ProfilePage() {
                       </div>
                       <div>
                         <span className="text-[11px] font-black uppercase tracking-wider text-amber-800">
-                          Atelier Member Privileges
+                          Member perks
                         </span>
                         <h3 className="font-display text-xl font-black text-amber-950 mt-0.5">
-                          Royal Patron Advantages
+                          Your benefits
                         </h3>
                         <p className="text-xs text-amber-900/80 leading-relaxed mt-1">
                           Every authenticated patron of Inventive Queen enjoys handcrafted priority,
@@ -1626,7 +1600,7 @@ function ProfilePage() {
                         </div>
                         <div>
                           <h3 className="font-display text-lg font-bold text-slate-800">
-                            Active Atelier Discount Vouchers
+                            Available coupons
                           </h3>
                           <p className="text-xs text-slate-500">
                             Copy these codes with one click to redeem instantly at checkout!
@@ -1763,7 +1737,7 @@ function ProfilePage() {
                       </div>
                       <div>
                         <h3 className="font-display text-lg font-bold text-slate-800">
-                          Update Royal Account Password
+                          Change password
                         </h3>
                         <p className="text-xs text-slate-500">
                           Secure your personal atelier credentials and saved delivery address vault.
@@ -1817,7 +1791,7 @@ function ProfilePage() {
                                 }
                               >
                                 {passStrengthScore === 3
-                                  ? "Strong Royal Password"
+                                  ? "Strong password"
                                   : passStrengthScore === 2
                                     ? "Moderate"
                                     : "Too Weak"}
@@ -1978,7 +1952,7 @@ function ProfilePage() {
                   <div className="rounded-3xl border border-slate-200/80 bg-slate-50/80 p-6">
                     <div className="flex items-center gap-2 text-sm font-bold text-slate-800 mb-2">
                       <ShieldCheck className="size-4 text-emerald-600" />
-                      <span>Royal Account Cryptographic Security Architecture</span>
+                      <span>Account security</span>
                     </div>
                     <ul className="text-xs text-slate-500 space-y-1.5 list-disc list-inside leading-relaxed">
                       <li>Protected with 256-bit encrypted authentication sessions.</li>

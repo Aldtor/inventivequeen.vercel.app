@@ -420,14 +420,14 @@ function AdminPage() {
 
   if (!user) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50/70 p-6 text-center">
-        <div className="max-w-md w-full rounded-2xl border border-lilac-deep/20 bg-white p-8 shadow-xl">
+      <div className="grid min-h-dvh place-items-center bg-slate-50 p-4 text-center">
+        <div className="min-w-0 max-w-md w-full rounded-2xl border border-lilac-deep/20 bg-white p-5 sm:p-8 shadow-xl">
           <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-lilac-deep/10 text-lilac-deep">
             <Crown className="size-7 text-lilac-deep" />
           </div>
-          <h2 className="font-display text-xl font-black text-slate-800">Store dashboard</h2>
+          <h2 className="shop-serif text-2xl">Store dashboard</h2>
           <p className="mt-2 text-sm text-slate-500 leading-relaxed">
-            Sign in with your Inventive Queen administrator account to manage the shop.
+            Sign in with your administrator account to manage the shop.
           </p>
           <div className="mt-6 flex flex-col gap-3">
             <Link
@@ -436,13 +436,13 @@ function AdminPage() {
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-lilac-deep py-3 text-sm font-bold text-white shadow-md hover:bg-lilac-deep/90 transition-all"
             >
               <Lock className="size-4" />
-              Sign In to Admin Portal
+              Sign in
             </Link>
             <Link
               to="/"
               className="text-xs text-slate-500 hover:text-lilac-deep transition-colors py-1"
             >
-              ← Return to Atelier Storefront
+              ← Back to the shop
             </Link>
           </div>
         </div>
@@ -452,8 +452,8 @@ function AdminPage() {
 
   if (!isAdmin) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50/70 p-6 text-center">
-        <div className="max-w-md w-full rounded-2xl border border-rose-200 bg-white p-8 shadow-xl">
+      <div className="grid min-h-dvh place-items-center bg-slate-50 p-4 text-center">
+        <div className="min-w-0 max-w-md w-full rounded-2xl border border-rose-200 bg-white p-5 sm:p-8 shadow-xl">
           <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-rose-50 text-2xl text-rose-600">
             <ShieldCheck className="size-8 text-rose-500" />
           </div>
@@ -479,7 +479,7 @@ function AdminPage() {
               to="/"
               className="text-xs text-slate-500 hover:text-lilac-deep transition-colors py-1"
             >
-              ← Return to Atelier Storefront
+              ← Back to the shop
             </Link>
           </div>
         </div>
@@ -488,14 +488,14 @@ function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-slate-50 text-slate-900">
+    <div className="workshop min-h-screen flex flex-col lg:flex-row bg-slate-50 text-slate-900">
       {/* Sidebar */}
       <AdminSidebar activeTab={activeTab} onSelectTab={setTab} />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+      <div className="flex-1 flex flex-col min-w-0">
         {/* Top bar */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b bg-white/85 backdrop-blur-md px-4 sm:px-6 py-3.5">
+        <header className="lg:sticky top-0 z-30 flex items-center justify-between border-b bg-white/85 backdrop-blur-md px-4 sm:px-6 py-3.5">
           <div className="flex items-center gap-3">
             <span className="flex size-7 items-center justify-center rounded-lg bg-lilac-deep text-white shadow-sm">
               <Crown className="size-4" />
@@ -518,7 +518,7 @@ function AdminPage() {
               to="/"
               className="clay rounded-full px-3.5 py-1.5 text-xs font-bold text-lilac-deep hover:bg-white/60"
             >
-              Back to Store
+              View shop
             </Link>
           </div>
         </header>
@@ -545,9 +545,7 @@ function AdminPage() {
           {authLoading ? (
             <div className="py-24 text-center">
               <RefreshCw className="size-8 animate-spin mx-auto text-lilac-deep mb-3" />
-              <p className="text-sm font-semibold text-muted-foreground">
-                Verifying royal permissions...
-              </p>
+              <p className="text-sm font-semibold text-muted-foreground">Checking access…</p>
             </div>
           ) : !user ? (
             <div className="liquid-glass mx-auto max-w-md rounded-3xl p-8 text-center my-12 shadow-xl border border-white/60">
@@ -567,7 +565,7 @@ function AdminPage() {
                   search={{ redirect: "/admin" }}
                   className="clay-primary liquid-btn inline-flex rounded-full px-6 py-2.5 text-xs font-bold shadow-md"
                 >
-                  Sign In to Admin Portal
+                  Sign in
                 </Link>
               </div>
             </div>
@@ -918,7 +916,7 @@ function OrdersAdminSection({
       {/* Header & Filter Controls */}
       <div className="liquid-glass rounded-3xl p-5 border border-white/60 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-xl font-bold text-lilac-deep">Orders Management</h2>
+          <h2 className="font-display text-xl font-bold text-lilac-deep">Orders</h2>
           <p className="text-xs text-muted-foreground">
             Advance orders through hand-crafting stages, assign courier tracking IDs, print royal
             packing slips, and manage customer orders.
@@ -1536,7 +1534,7 @@ function ProductsAdminSection() {
       {/* Top action header */}
       <div className="liquid-glass rounded-3xl p-5 border border-white/60 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-xl font-bold text-lilac-deep">Products CMS</h2>
+          <h2 className="font-display text-xl font-bold text-lilac-deep">Products</h2>
           <p className="text-xs text-muted-foreground">
             Edit product names, pricing, discounts, descriptions, photos, duplicate variants, or
             publish new creations.
@@ -1594,7 +1592,7 @@ function ProductsAdminSection() {
             disabled={Boolean(savingId)}
             className="clay-primary liquid-btn rounded-full px-4 py-2 text-xs font-bold shadow-md inline-flex items-center gap-1.5"
           >
-            <Plus className="size-3.5" /> Add New Creation
+            <Plus className="size-3.5" /> Add product
           </button>
         </div>
       </div>
@@ -1623,7 +1621,7 @@ function ProductsAdminSection() {
             >
               {/* Draft Header: ID, Status Badges, Actions */}
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/50">
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => toggleSelect(draft.id)}
@@ -1655,7 +1653,7 @@ function ProductsAdminSection() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {/* Duplicate Product */}
                   <button
                     onClick={() => handleDuplicateProduct(draft)}
@@ -2136,9 +2134,7 @@ function InventoryAdminSection() {
       {/* Top Banner & Control Bar */}
       <div className="liquid-glass rounded-3xl p-5 border border-white/60 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-xl font-bold text-lilac-deep">
-            Yarn &amp; Craft Supplies CMS
-          </h2>
+          <h2 className="font-display text-xl font-bold text-lilac-deep">Yarn &amp; supplies</h2>
           <p className="text-xs text-muted-foreground">
             Track crochet milk cotton yarn spools, safety eyes, gold clasps, royal wax beads, and
             packaging materials.
@@ -2613,9 +2609,7 @@ function ReviewsAdminSection() {
       {/* Header */}
       <div className="liquid-glass rounded-3xl p-5 border border-white/60 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-xl font-bold text-lilac-deep">
-            Customer Reviews &amp; Stories CMS
-          </h2>
+          <h2 className="font-display text-xl font-bold text-lilac-deep">Reviews</h2>
           <p className="text-xs text-muted-foreground">
             Manage customer unboxing stories, feedback, and star testimonials displayed on the
             public Reviews page.
@@ -2978,9 +2972,7 @@ function CouponsAdminSection() {
       {/* Header */}
       <div className="liquid-glass rounded-3xl p-5 border border-white/60 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-xl font-bold text-lilac-deep">
-            Promotional Coupons &amp; Discounts CMS
-          </h2>
+          <h2 className="font-display text-xl font-bold text-lilac-deep">Coupons</h2>
           <p className="text-xs text-muted-foreground">
             Create discount codes, set percentage or flat rupee discounts, and define minimum order
             values for online checkout.
@@ -3264,9 +3256,7 @@ function CustomersAdminSection({ orders }: { orders: DbOrder[] }) {
       {/* Header */}
       <div className="liquid-glass rounded-3xl p-5 border border-white/60 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-xl font-bold text-lilac-deep">
-            Patrons &amp; Customer CRM
-          </h2>
+          <h2 className="font-display text-xl font-bold text-lilac-deep">Customers</h2>
           <p className="text-xs text-muted-foreground">
             Customer profiles aggregated across all workshop orders, with lifetime value and direct
             contact options.
@@ -3435,7 +3425,7 @@ function StoreSettingsAdminSection() {
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-white/50">
         <div>
           <h2 className="font-display text-xl font-bold text-lilac-deep">
-            Store &amp; Announcement CMS
+            Store &amp; announcement
           </h2>
           <p className="text-xs text-muted-foreground">
             Manage the global website announcement banner, store order acceptance, and customer
@@ -3491,9 +3481,12 @@ function StoreSettingsAdminSection() {
       <div className="grid gap-4 sm:grid-cols-12 text-xs">
         {/* Announcement Text */}
         <div className="sm:col-span-8">
-          <label className="block font-bold text-foreground mb-1">Announcement Message</label>
-          <input
-            type="text"
+          <label htmlFor="store-announcement" className="block font-bold text-foreground mb-1">
+            Announcement message
+          </label>
+          <textarea
+            id="store-announcement"
+            rows={2}
             value={draft.announcementText}
             onChange={(e) => setDraft({ ...draft, announcementText: e.target.value })}
             className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-xs outline-none focus:border-lilac-deep font-medium"
