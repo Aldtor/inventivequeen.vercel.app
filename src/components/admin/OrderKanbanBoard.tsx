@@ -5,7 +5,6 @@ import {
   ClipboardList,
   Clock,
   Crown,
-  ExternalLink,
   Mail,
   Package,
   Phone,
@@ -41,7 +40,7 @@ interface ColumnConfig {
 const COLUMNS: ColumnConfig[] = [
   {
     id: "pending",
-    title: "New Orders & Pending",
+    title: "New & confirmed",
     icon: ClipboardList,
     accent: "border-amber-300 bg-amber-50/50",
     badgeBg: "bg-amber-100 text-amber-800",
@@ -50,7 +49,7 @@ const COLUMNS: ColumnConfig[] = [
   },
   {
     id: "crafting",
-    title: "In Hand-Crafting (Workshop)",
+    title: "Crafting",
     icon: Sparkles,
     accent: "border-purple-300 bg-purple-50/50",
     badgeBg: "bg-purple-100 text-purple-800",
@@ -60,7 +59,7 @@ const COLUMNS: ColumnConfig[] = [
   },
   {
     id: "shipped",
-    title: "Dispatched & In Transit",
+    title: "Shipped",
     icon: Truck,
     accent: "border-blue-300 bg-blue-50/50",
     badgeBg: "bg-blue-100 text-blue-800",
@@ -70,7 +69,7 @@ const COLUMNS: ColumnConfig[] = [
   },
   {
     id: "delivered",
-    title: "Delivered & Cherished",
+    title: "Delivered",
     icon: Crown,
     accent: "border-emerald-300 bg-emerald-50/50",
     badgeBg: "bg-emerald-100 text-emerald-800",
@@ -96,7 +95,7 @@ export function OrderKanbanBoard({
     };
 
     orders.forEach((o) => {
-      // Map confirmed into crafting column for workshop simplicity if not set
+      // New and confirmed orders share the queue before crafting.
       if (o.status === "confirmed") {
         map.pending.push(o);
       } else if (map[o.status]) {
@@ -107,9 +106,21 @@ export function OrderKanbanBoard({
     return map;
   }, [orders]);
 
+  const columns = groupedOrders.cancelled.length
+    ? [
+        ...COLUMNS,
+        {
+          id: "cancelled",
+          title: "Cancelled",
+          icon: Trash2,
+          accent: "bg-rose-50/50 border-rose-200",
+          badgeBg: "bg-rose-100 text-rose-800",
+        } satisfies ColumnConfig,
+      ]
+    : COLUMNS;
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
-      {COLUMNS.map((col) => {
+    <div className="grid grid-cols-1 sm:grid-cols-2 min-[1400px]:grid-cols-4 gap-4 items-start">
+      {columns.map((col: ColumnConfig) => {
         const columnOrders = groupedOrders[col.id] || [];
         const colTotal = columnOrders.reduce((sum, o) => sum + (o.amount_total || 0), 0);
 
@@ -209,7 +220,7 @@ export function OrderKanbanBoard({
                         >
                           <span className="truncate inline-flex items-center gap-1">
                             <Mail className="size-3 text-amber-700 inline shrink-0" />
-                            <span>Wax Note: "{order.gift_note}"</span>
+                            <span>Gift note: "{order.gift_note}"</span>
                           </span>
                           <span className="text-[9px] font-bold underline flex-shrink-0 ml-1">
                             Print
@@ -230,7 +241,7 @@ export function OrderKanbanBoard({
                       </div>
 
                       {/* Action buttons */}
-                      <div className="flex items-center justify-between gap-1 pt-1">
+                      <div className="cms-board-actions flex flex-wrap items-center justify-between gap-2 pt-1">
                         <div className="flex items-center gap-1">
                           {/* Call Customer */}
                           <a

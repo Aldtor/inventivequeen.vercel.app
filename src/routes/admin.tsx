@@ -1,39 +1,26 @@
-import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useSearch, useBlocker } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
-  ArrowDown,
   ArrowRight,
-  ArrowUp,
-  BadgePercent,
   AlertTriangle,
   Boxes,
-  Calendar,
-  CalendarCheck,
   Check,
   CheckCircle2,
   CheckSquare,
-  Clock,
-  Columns,
+  ChevronDown,
   Copy,
   Crown,
   Download,
   ExternalLink,
   Eye,
   EyeOff,
-  FileSpreadsheet,
-  Flame,
   Gift,
-  Heart,
-  HelpCircle,
-  ImagePlus,
   IndianRupee,
   Kanban,
   List,
   Lock,
-  Megaphone,
   Package,
-  Percent,
   Phone,
   Plus,
   Printer,
@@ -42,24 +29,20 @@ import {
   Search,
   Settings,
   ShieldCheck,
-  ShoppingBag,
   Sparkles,
   Square,
   Star,
   Tag,
   Trash2,
   Truck,
-  Unlock,
   Upload,
-  User as UserIcon,
-  UserCheck,
-  Users,
   X,
 } from "lucide-react";
-import { AdminSidebar, type AdminTab } from "@/components/admin/AdminSidebar";
-import { StatCard } from "@/components/admin/StatCard";
-import { RevenueChart } from "@/components/admin/RevenueChart";
-import { OrderStatusChart } from "@/components/admin/OrderStatusChart";
+import { AdminShell } from "@/components/admin/AdminSidebar";
+import { parseAdminTab, type AdminTab } from "@/components/admin/sections";
+import { Overview } from "@/components/admin/Overview";
+import { rupees } from "@/components/admin/metrics";
+import queenie from "@/assets/queenie.webp";
 import { PackingSlipModal } from "@/components/admin/PackingSlipModal";
 import { GiftNotePrintModal } from "@/components/admin/GiftNotePrintModal";
 import { OrderKanbanBoard } from "@/components/admin/OrderKanbanBoard";
@@ -85,11 +68,12 @@ import { isSupabaseConfigured, supabase, type DbOrder, type OrderStatus } from "
 export const Route = createFileRoute("/admin")({
   component: AdminPage,
   validateSearch: (search: Record<string, unknown>) => ({
-    tab: ((search["tab"] as string) || "overview") as AdminTab,
+    tab: parseAdminTab(search["tab"]),
   }),
   head: () => ({
     meta: [
-      { title: "Admin Panel & CMS — Inventive Queen" },
+      { title: "Store dashboard — Inventive Queen" },
+      { name: "robots", content: "noindex" },
       { name: "description", content: "Manage orders, products, pricing, and website content." },
     ],
   }),
@@ -135,13 +119,6 @@ const BADGE_PRESETS = [
   "Limited Edition",
   "Hand-Crafted",
   "Seasonal",
-];
-
-const STOCK_OPTIONS = [
-  { value: "in_stock", label: "In Stock (Ready to Ship)" },
-  { value: "made_to_order", label: "Made to Order (7-10 days)" },
-  { value: "limited_slots", label: "Limited Slots" },
-  { value: "out_of_stock", label: "Sold Out / Back Soon" },
 ];
 
 interface ProductDraft {
@@ -230,125 +207,94 @@ function draftToProduct(draft: ProductDraft): Product {
 function AdminPage() {
   const navigate = useNavigate();
   const search = useSearch({ from: "/admin" });
-  const activeTab: AdminTab = (search.tab as AdminTab) || "overview";
+  const activeTab = search.tab;
+  const [target, setTarget] = useState<{ tab: AdminTab; id: string } | null>(null);
 
   const { user, isAdmin, loading: authLoading } = useAuth();
   const [orders, setOrders] = useState<DbOrder[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const setTab = (tab: AdminTab) => {
-    navigate({
-      to: "/admin",
-      search: { tab },
-    });
+  const [orderError, setOrderError] = useState(false);
+  const { loading: catalogLoading, error: catalogError, refreshProducts } = useProducts();
+  const setTab = (tab: AdminTab, id?: string) => {
+    setTarget(id ? { tab, id } : null);
+    if (tab !== activeTab) void navigate({ to: "/admin", search: { tab } });
+    else if (!id) window.scrollTo({ top: 0 });
   };
 
-  const fetchOrders = async () => {
-    if (!isSupabaseConfigured) {
-      setOrdersLoading(false);
-      return;
-    }
-
-    setOrdersLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from("orders")
-        .select("*, order_items(*)")
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      setOrders(data || []);
-    } catch (err: unknown) {
-      console.error("Failed to load orders for admin:", err);
-      const msg = err instanceof Error ? err.message : "Failed to load orders";
-      setNotice(msg);
-    } finally {
-      setOrdersLoading(false);
-    }
-  };
-
+  const [orderRefresh, setOrderRefresh] = useState(0);
+  const fetchOrders = () => setOrderRefresh((version) => version + 1);
   useEffect(() => {
-    if (!authLoading) {
-      fetchOrders();
-    }
-  }, [authLoading, user]);
-
-  // Statistics calculation
-  const stats = useMemo(() => {
-    const paidOrders = orders.filter(
-      (o) =>
-        o.payment_status === "paid" ||
-        ["confirmed", "crafting", "shipped", "delivered"].includes(o.status),
-    );
-    const totalRevenue = paidOrders.reduce((sum, o) => sum + (o.amount_total || 0), 0);
-    const today = new Date().toDateString();
-    const todayOrders = paidOrders.filter((o) => new Date(o.created_at).toDateString() === today);
-    const openOrders = paidOrders.filter((o) => ["confirmed", "crafting"].includes(o.status));
-
-    // Calculate top-ordered products (from verified paid orders only)
-    const productCountMap: Record<string, { name: string; count: number; revenue: number }> = {};
-    paidOrders.forEach((o) => {
-      (o.order_items || []).forEach((item) => {
-        const key = item.product_id || item.product_name;
-        if (!productCountMap[key]) {
-          productCountMap[key] = { name: item.product_name, count: 0, revenue: 0 };
+    if (authLoading || !isAdmin || !user) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function loadOrders() {
+      setOrdersLoading(true);
+      try {
+        if (!isSupabaseConfigured) throw new Error("Not configured");
+        const { data, error } = await supabase
+          .from("orders")
+          .select("*, order_items(*)")
+          .order("created_at", { ascending: false })
+          .abortSignal(signal);
+        if (error) throw error;
+        if (!signal.aborted) {
+          setOrders(data || []);
+          setOrderError(false);
         }
-        productCountMap[key].count += item.quantity || 1;
-        productCountMap[key].revenue += (item.quantity || 1) * (item.unit_price || 0);
-      });
-    });
+      } catch {
+        if (!signal.aborted) setOrderError(true);
+      } finally {
+        if (!signal.aborted) setOrdersLoading(false);
+      }
+    }
+    void loadOrders();
+    return () => controller.abort();
+  }, [authLoading, isAdmin, user, orderRefresh]);
 
-    const topProducts = Object.values(productCountMap)
-      .sort((a, b) => b.revenue - a.revenue)
-      .slice(0, 5);
-
-    return {
-      totalRevenue,
-      totalOrders: orders.length,
-      todayOrdersCount: todayOrders.length,
-      openOrdersCount: openOrders.length,
-      paidOrdersCount: paidOrders.length,
-      topProducts,
-    };
-  }, [orders]);
-
-  // Live order status update with automatic payment status synchronization
+  // Confirm offline payments separately from fulfilment changes.
   const handleOrderStatusChange = async (orderId: string, newStatus: OrderStatus) => {
     try {
       const existing = orders.find((ord) => ord.id === orderId);
-      const isAdvancingToPaid = ["confirmed", "crafting", "shipped", "delivered"].includes(
-        newStatus,
-      );
-      const isCancelling = newStatus === "cancelled";
-
-      const updates: {
-        status: OrderStatus;
-        payment_status?: "pending" | "paid" | "failed" | "refunded";
-        payment_id?: string;
-      } = {
+      if (!existing || newStatus === existing.status) return;
+      const updates: Partial<Pick<DbOrder, "status" | "payment_status" | "payment_id">> = {
         status: newStatus,
       };
-
-      if (isAdvancingToPaid && existing?.payment_status !== "paid") {
-        updates.payment_status = "paid";
-        if (!existing?.payment_id) {
-          updates.payment_id = "Admin Verified";
+      if (
+        newStatus === "cancelled" &&
+        !window.confirm("Cancel order " + existing.order_number + "? This does not issue a refund.")
+      )
+        return;
+      if (
+        ["confirmed", "crafting", "shipped", "delivered"].includes(newStatus) &&
+        existing.payment_status !== "paid"
+      ) {
+        if (existing.payment_status === "refunded") {
+          setNotice("This order is refunded. Check the payment record before resuming work.");
+          return;
         }
-      } else if (isCancelling) {
-        updates.payment_status = "failed";
+        if (
+          !window.confirm(
+            "Payment is " +
+              existing.payment_status +
+              " for " +
+              existing.order_number +
+              ". Have you independently confirmed receipt of " +
+              rupees(existing.amount_total) +
+              "? Continuing marks this order as paid.",
+          )
+        )
+          return;
+        updates.payment_status = "paid";
+        if (!existing.payment_id) updates.payment_id = "Admin Verified";
       }
-
       const { error } = await supabase.from("orders").update(updates).eq("id", orderId);
 
       if (error) throw error;
 
       setOrders((prev) => prev.map((ord) => (ord.id === orderId ? { ...ord, ...updates } : ord)));
-      setNotice(
-        `Order status changed to "${newStatus.toUpperCase()}". ${
-          updates.payment_status === "paid" ? "Payment verified & marked paid! " : ""
-        }Customer tracking updated live!`,
-      );
+      setNotice(existing.order_number + " updated to " + newStatus + ".");
       setTimeout(() => setNotice(null), 4000);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "An error occurred";
@@ -405,460 +351,140 @@ function AdminPage() {
     }
   };
 
-  // Security Gate: Verify authentication and administrative role
-  if (authLoading) {
+  if (authLoading || !user || !isAdmin) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 p-6 text-center">
-        <div className="size-12 rounded-2xl bg-lilac-deep/10 text-lilac-deep flex items-center justify-center mb-4 text-xl">
-          <Crown className="size-6 animate-pulse text-lilac-deep" />
-        </div>
-        <h2 className="font-display font-bold text-lg text-slate-800">Checking access…</h2>
-        <p className="text-xs text-slate-500 mt-1">Checking atelier administrative access levels</p>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="grid min-h-dvh place-items-center bg-slate-50 p-4 text-center">
-        <div className="min-w-0 max-w-md w-full rounded-2xl border border-lilac-deep/20 bg-white p-5 sm:p-8 shadow-xl">
-          <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-lilac-deep/10 text-lilac-deep">
-            <Crown className="size-7 text-lilac-deep" />
-          </div>
-          <h2 className="shop-serif text-2xl">Store dashboard</h2>
-          <p className="mt-2 text-sm text-slate-500 leading-relaxed">
-            Sign in with your administrator account to manage the shop.
-          </p>
-          <div className="mt-6 flex flex-col gap-3">
-            <Link
-              to="/login"
-              search={{ redirect: "/admin" }}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-lilac-deep py-3 text-sm font-bold text-white shadow-md hover:bg-lilac-deep/90 transition-all"
-            >
-              <Lock className="size-4" />
-              Sign in
-            </Link>
-            <Link
-              to="/"
-              className="text-xs text-slate-500 hover:text-lilac-deep transition-colors py-1"
-            >
-              ← Back to the shop
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isAdmin) {
-    return (
-      <div className="grid min-h-dvh place-items-center bg-slate-50 p-4 text-center">
-        <div className="min-w-0 max-w-md w-full rounded-2xl border border-rose-200 bg-white p-5 sm:p-8 shadow-xl">
-          <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-rose-50 text-2xl text-rose-600">
-            <ShieldCheck className="size-8 text-rose-500" />
-          </div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-bold mb-2">
-            403 Forbidden Access
-          </div>
-          <h2 className="font-display text-xl font-black text-slate-800">
-            Restricted Atelier Access
-          </h2>
-          <p className="mt-2 text-sm text-slate-500 leading-relaxed">
-            Account <span className="font-semibold text-slate-700">{user.email}</span> is
-            authenticated as a customer but lacks Executive Atelier privileges.
-          </p>
-          <div className="mt-6 flex flex-col gap-3">
-            <Link
-              to="/orders"
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-lilac-deep py-3 text-sm font-bold text-white shadow-md hover:bg-lilac-deep/90 transition-all"
-            >
-              <ShoppingBag className="size-4" />
-              View My Personal Orders
-            </Link>
-            <Link
-              to="/"
-              className="text-xs text-slate-500 hover:text-lilac-deep transition-colors py-1"
-            >
-              ← Back to the shop
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="workshop min-h-screen flex flex-col lg:flex-row bg-slate-50 text-slate-900">
-      {/* Sidebar */}
-      <AdminSidebar activeTab={activeTab} onSelectTab={setTab} />
-
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top bar */}
-        <header className="lg:sticky top-0 z-30 flex items-center justify-between border-b bg-white/85 backdrop-blur-md px-4 sm:px-6 py-3.5">
-          <div className="flex items-center gap-3">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-lilac-deep text-white shadow-sm">
-              <Crown className="size-4" />
-            </span>
-            <div>
-              <h1 className="font-display text-base font-extrabold text-lilac-deep leading-tight">
-                Store dashboard
-              </h1>
-              <p className="text-[11px] text-muted-foreground">Inventive Queen</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {user ? (
-              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-lilac-deep">
-                <UserIcon className="size-3" /> {user.email}
-              </span>
-            ) : null}
-            <Link
-              to="/"
-              className="clay rounded-full px-3.5 py-1.5 text-xs font-bold text-lilac-deep hover:bg-white/60"
-            >
-              View shop
-            </Link>
-          </div>
-        </header>
-
-        {/* Alerts Banner */}
-        {notice && (
-          <div className="mx-6 mt-4 rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs text-emerald-800 font-semibold flex items-center justify-between shadow-sm">
-            <span className="inline-flex items-center gap-1.5">
-              <Crown className="size-3.5 text-emerald-700 inline" />
-              <span>{notice}</span>
-            </span>
-            <button
-              onClick={() => setNotice(null)}
-              className="text-emerald-700 hover:text-emerald-900"
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-        )}
-
-        {/* Content Body */}
-        <main className="flex-1 p-3 sm:p-6 w-full max-w-7xl mx-auto space-y-6">
-          {/* Auth Check */}
-          {authLoading ? (
-            <div className="py-24 text-center">
-              <RefreshCw className="size-8 animate-spin mx-auto text-lilac-deep mb-3" />
-              <p className="text-sm font-semibold text-muted-foreground">Checking access…</p>
-            </div>
-          ) : !user ? (
-            <div className="liquid-glass mx-auto max-w-md rounded-3xl p-8 text-center my-12 shadow-xl border border-white/60">
-              <div className="size-14 mx-auto rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mb-4">
-                <Lock className="size-7" />
-              </div>
-              <h2 className="font-display text-xl font-bold text-lilac-deep">
-                Admin Sign In Required
-              </h2>
-              <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                You must be signed in with an authorized account to access the Inventive Queen CMS
-                and manage orders &amp; products.
-              </p>
-              <div className="mt-6">
-                <Link
-                  to="/login"
-                  search={{ redirect: "/admin" }}
-                  className="clay-primary liquid-btn inline-flex rounded-full px-6 py-2.5 text-xs font-bold shadow-md"
-                >
+      <div className="cms-access">
+        <div className="cms-access-card frost">
+          <img src={queenie} alt="Queenie, the shop mascot" />
+          <div>
+            <p className="kicker">
+              <Crown size={16} />
+              Inventive Queen
+            </p>
+            <h1 className="shop-serif">
+              {authLoading
+                ? "Checking access…"
+                : user
+                  ? "Admin access required"
+                  : "Store dashboard"}
+            </h1>
+            <p>
+              {authLoading
+                ? "Opening your workspace…"
+                : user
+                  ? "Sign in with an administrator account to manage this shop."
+                  : "Sign in to manage orders, products and your storefront."}
+            </p>
+            {!authLoading &&
+              (user ? (
+                <Link className="pill violet" to="/orders">
+                  My orders
+                </Link>
+              ) : (
+                <Link className="pill violet" to="/login" search={{ redirect: "/admin" }}>
+                  <Lock size={16} />
                   Sign in
                 </Link>
-              </div>
-            </div>
-          ) : (
-            <>
-              {/* ─────── TAB 1: OVERVIEW & ANALYTICS ─────── */}
-              {activeTab === "overview" && (
-                <div className="space-y-6">
-                  {/* KPI Stat Cards */}
-                  <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-                    <StatCard
-                      title="Total Revenue"
-                      value={`₹${stats.totalRevenue.toLocaleString("en-IN")}`}
-                      icon={IndianRupee}
-                      accent="bg-emerald-100 text-emerald-800"
-                      subtitle={`${stats.paidOrdersCount} orders paid via Razorpay`}
-                    />
-                    <StatCard
-                      title="Total Orders"
-                      value={String(stats.totalOrders)}
-                      icon={ShoppingBag}
-                      accent="bg-purple-100 text-purple-800"
-                      subtitle="All-time placed orders"
-                    />
-                    <StatCard
-                      title="Open / In-Crafting"
-                      value={String(stats.openOrdersCount)}
-                      icon={Clock}
-                      accent="bg-amber-100 text-amber-800"
-                      subtitle="Orders needing attention"
-                    />
-                    <StatCard
-                      title="Today's Orders"
-                      value={String(stats.todayOrdersCount)}
-                      icon={CalendarCheck}
-                      accent="bg-sky-100 text-sky-800"
-                      subtitle="Orders received today"
-                    />
-                  </div>
-
-                  {/* Interactive Visual Charts Grid */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                    <div className="lg:col-span-8">
-                      <RevenueChart orders={orders} />
-                    </div>
-                    <div className="lg:col-span-4">
-                      <OrderStatusChart orders={orders} />
-                    </div>
-                  </div>
-
-                  {/* Quick Action Navigation & Leaderboard */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                    {/* Atelier Management Shortcuts */}
-                    <div className="lg:col-span-6 liquid-glass rounded-3xl p-6 border border-white/60 flex flex-col justify-between">
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
-                          <Crown className="size-4 text-lilac-deep" />
-                          <h3 className="font-display text-base font-bold text-lilac-deep">
-                            Atelier Management Hub
-                          </h3>
-                        </div>
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                          Process incoming customer requests, update pricing &amp; seasonal
-                          creations, or announce special limited slots directly on the live
-                          storefront.
-                        </p>
-                      </div>
-
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
-                        <button
-                          onClick={() => setTab("orders")}
-                          className="clay-primary liquid-btn rounded-2xl p-2.5 text-center text-[11px] font-bold shadow-sm"
-                        >
-                          <ShoppingBag className="size-3.5 mx-auto mb-1" />
-                          Orders ({orders.length})
-                        </button>
-                        <button
-                          onClick={() => setTab("products")}
-                          className="clay rounded-2xl p-2.5 text-center text-[11px] font-bold text-lilac-deep hover:bg-white/60 shadow-sm"
-                        >
-                          <Package className="size-3.5 mx-auto mb-1" />
-                          Products CMS
-                        </button>
-                        <button
-                          onClick={() => setTab("inventory")}
-                          className="clay rounded-2xl p-2.5 text-center text-[11px] font-bold text-lilac-deep hover:bg-white/60 shadow-sm"
-                        >
-                          <Boxes className="size-3.5 mx-auto mb-1 text-amber-600" />
-                          Yarn &amp; Supplies
-                        </button>
-                        <button
-                          onClick={() => setTab("reviews")}
-                          className="clay rounded-2xl p-2.5 text-center text-[11px] font-bold text-lilac-deep hover:bg-white/60 shadow-sm"
-                        >
-                          <Star className="size-3.5 mx-auto mb-1 text-amber-500" />
-                          Reviews CMS
-                        </button>
-                        <button
-                          onClick={() => setTab("coupons")}
-                          className="clay rounded-2xl p-2.5 text-center text-[11px] font-bold text-lilac-deep hover:bg-white/60 shadow-sm"
-                        >
-                          <Tag className="size-3.5 mx-auto mb-1 text-emerald-600" />
-                          Coupons CMS
-                        </button>
-                        <button
-                          onClick={() => setTab("customers")}
-                          className="clay rounded-2xl p-2.5 text-center text-[11px] font-bold text-lilac-deep hover:bg-white/60 shadow-sm"
-                        >
-                          <Users className="size-3.5 mx-auto mb-1 text-purple-600" />
-                          Patrons CRM
-                        </button>
-                        <button
-                          onClick={() => setTab("store")}
-                          className="clay rounded-2xl p-2.5 text-center text-[11px] font-bold text-lilac-deep hover:bg-white/60 shadow-sm"
-                        >
-                          <Megaphone className="size-3.5 mx-auto mb-1 text-sky-600" />
-                          Store Banner
-                        </button>
-                        <button
-                          onClick={() => setTab("settings")}
-                          className="clay rounded-2xl p-2.5 text-center text-[11px] font-bold text-lilac-deep hover:bg-white/60 shadow-sm"
-                        >
-                          <Settings className="size-3.5 mx-auto mb-1 text-slate-600" />
-                          Settings
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Top Performing Creations */}
-                    <div className="lg:col-span-6 liquid-glass rounded-3xl p-6 border border-white/60">
-                      <div className="flex items-center justify-between pb-3 border-b border-white/50 mb-3">
-                        <div className="flex items-center gap-2">
-                          <Flame className="size-4 text-rose-500" />
-                          <h3 className="font-display text-base font-bold text-lilac-deep">
-                            Top Performing Creations
-                          </h3>
-                        </div>
-                        <span className="text-[11px] font-semibold text-muted-foreground">
-                          By Volume &amp; Revenue
-                        </span>
-                      </div>
-
-                      {stats.topProducts.length === 0 ? (
-                        <p className="text-xs text-muted-foreground py-6 text-center">
-                          Placed customer orders will dynamically generate your top performers
-                          leaderboard here!
-                        </p>
-                      ) : (
-                        <div className="divide-y divide-white/40">
-                          {stats.topProducts.map((p, idx) => (
-                            <div
-                              key={idx}
-                              className="py-2.5 flex items-center justify-between text-xs"
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <span className="size-5 rounded-full bg-lilac/30 text-lilac-deep font-bold flex items-center justify-center text-[10px] flex-shrink-0">
-                                  #{idx + 1}
-                                </span>
-                                <span className="truncate font-semibold text-foreground">
-                                  {p.name}
-                                </span>
-                              </div>
-                              <div className="text-right flex-shrink-0">
-                                <span className="font-extrabold text-foreground">
-                                  ₹{p.revenue.toLocaleString("en-IN")}
-                                </span>
-                                <span className="block text-[10px] text-muted-foreground">
-                                  {p.count} sold
-                                </span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Recent Incoming Orders */}
-                  <div className="liquid-glass rounded-3xl p-6 border border-white/60">
-                    <div className="flex items-center justify-between pb-4 border-b border-white/50 mb-4">
-                      <h3 className="font-display text-base font-bold text-lilac-deep">
-                        Recent Incoming Orders
-                      </h3>
-                      <button
-                        onClick={() => setTab("orders")}
-                        className="text-xs font-bold text-primary hover:underline"
-                      >
-                        View all orders →
-                      </button>
-                    </div>
-
-                    {orders.length === 0 ? (
-                      <p className="text-xs text-muted-foreground text-center py-6">
-                        No orders yet.
-                      </p>
-                    ) : (
-                      <div className="divide-y divide-white/40">
-                        {orders.slice(0, 5).map((order) => (
-                          <div
-                            key={order.id}
-                            className="py-3 flex items-center justify-between gap-4 text-xs"
-                          >
-                            <div>
-                              <span className="font-mono font-bold text-lilac-deep">
-                                {order.order_number}
-                              </span>
-                              <p className="text-muted-foreground mt-0.5">
-                                {order.customer_name} · +91 {order.phone}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-extrabold text-foreground">
-                                ₹{order.amount_total?.toLocaleString("en-IN")}
-                              </span>
-                              {order.payment_status !== "paid" && (
-                                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800">
-                                  Unpaid
-                                </span>
-                              )}
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                                  ALL_STATUSES.find((s) => s.status === order.status)?.color ||
-                                  "bg-gray-100"
-                                }`}
-                              >
-                                {order.status}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteOrder(order.id)}
-                                className="p-1 rounded-md text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors"
-                                title="Delete Order"
-                              >
-                                <Trash2 className="size-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* ─────── TAB 2: ORDERS CMS ─────── */}
-              {activeTab === "orders" && (
-                <OrdersAdminSection
-                  orders={orders}
-                  loading={ordersLoading}
-                  onStatusChange={handleOrderStatusChange}
-                  onSaveNotes={handleOrderNotesSave}
-                  onDeleteOrder={handleDeleteOrder}
-                />
-              )}
-
-              {/* ─────── TAB 3: PRODUCTS CMS ─────── */}
-              {activeTab === "products" && <ProductsAdminSection />}
-
-              {/* ─────── TAB 4: YARN & CRAFT SUPPLIES CMS ─────── */}
-              {activeTab === "inventory" && <InventoryAdminSection />}
-
-              {/* ─────── TAB 5: REVIEWS CMS ─────── */}
-              {activeTab === "reviews" && <ReviewsAdminSection />}
-
-              {/* ─────── TAB 5: COUPONS CMS ─────── */}
-              {activeTab === "coupons" && <CouponsAdminSection />}
-
-              {/* ─────── TAB 6: PATRONS CRM ─────── */}
-              {activeTab === "customers" && <CustomersAdminSection orders={orders} />}
-
-              {/* ─────── TAB 7: STORE & ANNOUNCEMENT CMS ─────── */}
-              {activeTab === "store" && <StoreSettingsAdminSection />}
-
-              {/* ─────── TAB 8: SETTINGS ─────── */}
-              {activeTab === "settings" && <SettingsAdminSection userEmail={user.email ?? null} />}
-            </>
-          )}
-        </main>
+              ))}
+            <Link className="cms-back" to="/">
+              Back to the shop
+            </Link>
+          </div>
+        </div>
       </div>
-    </div>
+    );
+  }
+  const needsOrders = ["overview", "orders", "customers"].includes(activeTab);
+  const focus = target?.tab === activeTab ? target : null;
+  return (
+    <AdminShell
+      activeTab={activeTab}
+      onSelectTab={setTab}
+      orders={orders}
+      loading={ordersLoading}
+      refresh={fetchOrders}
+    >
+      {notice && (
+        <div className="cms-notice" role="status">
+          {notice}
+          <button aria-label="Dismiss message" className="cms-icon" onClick={() => setNotice(null)}>
+            <X size={16} />
+          </button>
+        </div>
+      )}
+      {needsOrders && orderError && (
+        <div role="alert" className="cms-notice warning">
+          <AlertCircle size={18} />
+          <span>
+            We couldn’t refresh orders.{" "}
+            {orders.length ? "Showing the last available records." : "Order data is unavailable."}
+          </span>
+          <button className="cms-button" onClick={fetchOrders} disabled={ordersLoading}>
+            Retry
+          </button>
+        </div>
+      )}
+      {needsOrders && !orders.length && (ordersLoading || orderError) ? (
+        <div className="cms-empty cms-panel" role="status">
+          {ordersLoading ? "Loading orders…" : "Reconnect the order service to view this section."}
+        </div>
+      ) : (
+        <>
+          {activeTab === "overview" && <Overview orders={orders} go={setTab} />}
+          {activeTab === "orders" && (
+            <OrdersAdminSection
+              focus={focus}
+              orders={orders}
+              loading={ordersLoading}
+              onStatusChange={handleOrderStatusChange}
+              onSaveNotes={handleOrderNotesSave}
+              onDeleteOrder={handleDeleteOrder}
+            />
+          )}
+          {activeTab === "products" && <ProductsAdminSection focus={focus} />}
+          {activeTab === "inventory" && <InventoryAdminSection />}
+          {activeTab === "reviews" && <ReviewsAdminSection />}
+          {activeTab === "coupons" && <CouponsAdminSection />}
+          {activeTab === "customers" && <CustomersAdminSection orders={orders} />}
+          {activeTab === "store" && <StoreSettingsAdminSection />}
+          {activeTab === "settings" && (
+            <SettingsAdminSection
+              userEmail={user.email ?? null}
+              checking={ordersLoading || catalogLoading}
+              orderError={orderError}
+              catalogError={Boolean(catalogError)}
+              retry={() => {
+                fetchOrders();
+                void refreshProducts();
+              }}
+            />
+          )}
+        </>
+      )}
+    </AdminShell>
   );
 }
 
-/* ─────────────────────────────────────────────────────────────
-   ORDERS CMS COMPONENT
-   ───────────────────────────────────────────────────────────── */
+type FocusItem = { id: string } | null;
+function useRevealRow(activeId: string) {
+  useEffect(() => {
+    if (!activeId) return;
+    const frame = requestAnimationFrame(() =>
+      document.getElementById("row-" + activeId)?.scrollIntoView({ block: "start" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [activeId]);
+}
+
 function OrdersAdminSection({
+  focus,
   orders,
   loading,
   onStatusChange,
   onSaveNotes,
   onDeleteOrder,
 }: {
+  focus: FocusItem;
   orders: DbOrder[];
   loading: boolean;
   onStatusChange: (orderId: string, status: OrderStatus) => void;
@@ -874,19 +500,15 @@ function OrdersAdminSection({
   const [selectedPackingOrder, setSelectedPackingOrder] = useState<DbOrder | null>(null);
   const [selectedGiftNoteOrder, setSelectedGiftNoteOrder] = useState<DbOrder | null>(null);
 
-  // Initialize input state for each order from parsed admin_notes
+  const [expanded, setExpanded] = useState(focus?.id ?? "");
+  useRevealRow(expanded);
   useEffect(() => {
-    const map: Record<string, { courier: string; tracking: string; notes: string }> = {};
-    orders.forEach((o) => {
-      const parsed = parseAdminNotes(o.admin_notes);
-      map[o.id] = {
-        courier: parsed.courier,
-        tracking: parsed.trackingNumber,
-        notes: parsed.internalNotes,
-      };
-    });
-    setCourierInputs(map);
-  }, [orders]);
+    if (!focus) return;
+    setFilter("all");
+    setSearchQuery("");
+    setViewMode("list");
+    setExpanded(focus.id);
+  }, [focus]);
 
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
@@ -902,7 +524,8 @@ function OrdersAdminSection({
   }, [orders, filter, searchQuery]);
 
   const handleSaveOrderDetails = (orderId: string) => {
-    const input = courierInputs[orderId] || { courier: "", tracking: "", notes: "" };
+    const input = courierInputs[orderId];
+    if (!input) return;
     const serialized = serializeAdminNotes({
       courier: input.courier,
       trackingNumber: input.tracking,
@@ -913,91 +536,108 @@ function OrdersAdminSection({
 
   return (
     <div className="space-y-5">
-      {/* Header & Filter Controls */}
-      <div className="liquid-glass rounded-3xl p-5 border border-white/60 flex flex-wrap items-center justify-between gap-4">
+      <div className="cms-title">
         <div>
-          <h2 className="font-display text-xl font-bold text-lilac-deep">Orders</h2>
-          <p className="text-xs text-muted-foreground">
-            Advance orders through hand-crafting stages, assign courier tracking IDs, print royal
-            packing slips, and manage customer orders.
+          <h1>Orders</h1>
+          <p>
+            {orders.length} total · {orders.filter((o) => o.status === "pending").length} pending
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {/* View Mode Toggle */}
-          <div className="flex items-center bg-white/80 p-0.5 rounded-full border border-white/90 shadow-sm text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => setViewMode("list")}
-              className={`px-3 py-1 rounded-full transition-all inline-flex items-center gap-1 ${
-                viewMode === "list"
-                  ? "bg-lilac-deep text-white shadow-sm"
-                  : "text-muted-foreground hover:text-lilac-deep"
-              }`}
-            >
-              <List className="size-3.5" /> List View
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("kanban")}
-              className={`px-3 py-1 rounded-full transition-all inline-flex items-center gap-1 ${
-                viewMode === "kanban"
-                  ? "bg-lilac-deep text-white shadow-sm"
-                  : "text-muted-foreground hover:text-lilac-deep"
-              }`}
-            >
-              <Kanban className="size-3.5" /> Workshop Kanban
-            </button>
-          </div>
-
-          {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 size-3.5 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder="Search order #, customer, phone, pin..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="rounded-xl border border-white/80 bg-white/80 pl-9 pr-3 py-1.5 text-xs outline-none focus:border-lilac-deep"
-            />
-          </div>
-
-          {/* Status Filter */}
-          <select
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            className="rounded-xl border border-white/80 bg-white/80 px-3 py-1.5 text-xs font-bold text-lilac-deep outline-none focus:border-lilac-deep"
-          >
-            <option value="all">All Orders ({orders.length})</option>
-            <option value="pending">Pending</option>
-            <option value="confirmed">Confirmed</option>
-            <option value="crafting">In Hand-Crafting</option>
-            <option value="shipped">Dispatched / Shipped</option>
-            <option value="delivered">Delivered</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
-
-          {/* Export to CSV button */}
+        <button
+          className="cms-button"
+          onClick={() => exportOrdersToCsv(filteredOrders)}
+          disabled={!filteredOrders.length}
+        >
+          <Download size={16} />
+          Export CSV
+        </button>
+      </div>
+      <div className="cms-toolbar">
+        {/* View Mode Toggle */}
+        <div className="cms-segment">
           <button
-            onClick={() => exportOrdersToCsv(filteredOrders)}
-            disabled={filteredOrders.length === 0}
-            className="clay rounded-full px-3.5 py-1.5 text-xs font-bold text-lilac-deep hover:bg-white/60 inline-flex items-center gap-1.5 shadow-sm"
-            title="Download CSV spreadsheet"
+            type="button"
+            aria-pressed={viewMode === "list"}
+            onClick={() => setViewMode("list")}
+            className={`px-3 py-1 rounded-full transition-all inline-flex items-center gap-1 ${
+              viewMode === "list"
+                ? "bg-lilac-deep text-white shadow-sm"
+                : "text-muted-foreground hover:text-lilac-deep"
+            }`}
           >
-            <Download className="size-3.5" /> Export CSV
+            <List className="size-3.5" /> List
+          </button>
+          <button
+            type="button"
+            aria-pressed={viewMode === "kanban"}
+            onClick={() => setViewMode("kanban")}
+            className={`px-3 py-1 rounded-full transition-all inline-flex items-center gap-1 ${
+              viewMode === "kanban"
+                ? "bg-lilac-deep text-white shadow-sm"
+                : "text-muted-foreground hover:text-lilac-deep"
+            }`}
+          >
+            <Kanban className="size-3.5" /> Board
           </button>
         </div>
-      </div>
 
+        {/* Search */}
+        <div className="relative">
+          <Search className="absolute left-3 top-2.5 size-3.5 text-muted-foreground" />
+          <input
+            type="text"
+            aria-label="Search orders"
+            placeholder="Order number, name or phone"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="rounded-xl border border-white/80 bg-white/80 pl-9 pr-3 py-1.5 text-xs outline-none focus:border-lilac-deep"
+          />
+        </div>
+
+        {/* Status Filter */}
+        <select
+          aria-label="Filter by order status"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          className="rounded-xl border border-white/80 bg-white/80 px-3 py-1.5 text-xs font-bold text-lilac-deep outline-none focus:border-lilac-deep"
+        >
+          <option value="all">All Orders ({orders.length})</option>
+          <option value="pending">Pending</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="crafting">In Hand-Crafting</option>
+          <option value="shipped">Dispatched / Shipped</option>
+          <option value="delivered">Delivered</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+
+        <span className="cms-total" role="status">
+          {filteredOrders.length} of {orders.length}
+        </span>
+      </div>
       {/* Orders Content Area */}
-      {loading ? (
+      {loading && !orders.length ? (
         <div className="py-16 text-center">
           <RefreshCw className="size-6 animate-spin mx-auto text-lilac-deep mb-2" />
           <p className="text-xs text-muted-foreground">Loading orders from workshop database...</p>
         </div>
       ) : filteredOrders.length === 0 ? (
         <div className="liquid-glass rounded-3xl p-8 text-center text-muted-foreground text-xs">
-          No orders match the selected search query or filter.
+          {orders.length ? (
+            <>
+              <p>No matching orders</p>
+              <button
+                className="cms-button mt-3"
+                onClick={() => {
+                  setSearchQuery("");
+                  setFilter("all");
+                }}
+              >
+                Clear filters
+              </button>
+            </>
+          ) : (
+            "Your orders will appear here."
+          )}
         </div>
       ) : viewMode === "kanban" ? (
         <OrderKanbanBoard
@@ -1008,239 +648,264 @@ function OrdersAdminSection({
           onDeleteOrder={onDeleteOrder}
         />
       ) : (
-        <div className="space-y-4">
+        <div className="cms-records cms-panel">
           {filteredOrders.map((order) => {
-            const currentInput = courierInputs[order.id] || {
-              courier: "",
-              tracking: "",
-              notes: "",
+            const saved = parseAdminNotes(order.admin_notes);
+            const currentInput = courierInputs[order.id] ?? {
+              courier: saved.courier,
+              tracking: saved.trackingNumber,
+              notes: saved.internalNotes,
             };
             const nextStatus = getNextOrderStatus(order.status);
             const statusConfig = ALL_STATUSES.find((s) => s.status === order.status);
 
             return (
-              <div
-                key={order.id}
-                className="liquid-glass rounded-3xl p-5 border border-white/60 shadow-sm space-y-4 transition-all hover:shadow-md"
-              >
-                {/* Order Top Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/50">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-mono text-sm font-black text-lilac-deep">
-                      {order.order_number}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {new Date(order.created_at).toLocaleString("en-IN", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
-                    {order.payment_status === "paid" ||
-                    ["confirmed", "crafting", "shipped", "delivered"].includes(order.status) ? (
-                      <span className="bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1">
-                        <Check className="size-3" /> Paid · Razorpay (
-                        {order.payment_id || "Verified"})
-                      </span>
-                    ) : order.payment_status === "failed" || order.status === "cancelled" ? (
-                      <span className="bg-rose-100 text-rose-800 px-2.5 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1">
-                        <AlertCircle className="size-3" /> Cancelled / Unpaid
-                      </span>
-                    ) : (
-                      <span className="bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1">
-                        <Clock className="size-3" /> Payment Pending / Unconfirmed
-                      </span>
-                    )}
-                  </div>
-
-                  {/* One-Click Pipeline Stepper & Actions */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    {/* Advance to next pipeline stage */}
-                    {nextStatus && (
-                      <button
-                        onClick={() => onStatusChange(order.id, nextStatus)}
-                        className="clay-primary liquid-btn rounded-full px-3.5 py-1 text-xs font-bold shadow-sm inline-flex items-center gap-1.5 hover:scale-102"
-                      >
-                        <span>{statusConfig?.nextAction || `Advance to ${nextStatus}`}</span>
-                        <ArrowRight className="size-3" />
-                      </button>
-                    )}
-
-                    {/* Status Dropdown */}
-                    <select
-                      value={order.status}
-                      onChange={(e) => onStatusChange(order.id, e.target.value as OrderStatus)}
-                      className="rounded-xl border border-white/80 bg-white/90 px-3 py-1 text-xs font-extrabold text-lilac-deep shadow-sm outline-none focus:ring-2 focus:ring-lilac-deep/30"
-                    >
-                      {ALL_STATUSES.map((s) => (
-                        <option key={s.status} value={s.status}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-
-                    {/* Direct Call / Contact */}
-                    <a
-                      href={`tel:${order.phone}`}
-                      className="clay rounded-full px-3 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 inline-flex items-center gap-1"
-                      title="Call customer directly"
-                    >
-                      <Phone className="size-3.5" /> Call Customer
-                    </a>
-
-                    {/* Printable Packing Slip */}
-                    <button
-                      onClick={() => setSelectedPackingOrder(order)}
-                      className="clay rounded-full px-3 py-1 text-xs font-bold text-lilac-deep hover:bg-white/60 inline-flex items-center gap-1"
-                      title="Generate and print royal packing slip"
-                    >
-                      <Printer className="size-3.5" /> Packing Slip
-                    </button>
-
-                    {/* Wax-Sealed Gift Note Print */}
-                    {order.gift_note && (
-                      <button
-                        onClick={() => setSelectedGiftNoteOrder(order)}
-                        className="clay rounded-full px-3 py-1 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 inline-flex items-center gap-1 border border-amber-300 shadow-sm"
-                        title="Print wax-sealed calligraphy gift note"
-                      >
-                        <Gift className="size-3.5 text-amber-700" /> Gift Note
-                      </button>
-                    )}
-
-                    {/* Delete Order from Database */}
-                    <button
-                      type="button"
-                      onClick={() => onDeleteOrder(order.id)}
-                      className="clay rounded-full px-3 py-1 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 inline-flex items-center gap-1 border border-rose-200 transition-colors"
-                      title="Permanently remove this order and items from database"
-                    >
-                      <Trash2 className="size-3.5 text-rose-600" /> Delete
-                    </button>
-                  </div>
-                </div>
-
-                {/* Details Grid: Customer Info + Ordered Items + Courier Details */}
-                <div className="grid gap-4 md:grid-cols-12 text-xs">
-                  {/* Customer Delivery Info */}
-                  <div className="md:col-span-4 rounded-2xl bg-white/60 p-3.5 border border-white/70 space-y-1.5">
-                    <span className="font-bold text-[10px] uppercase tracking-wider text-muted-foreground block">
-                      Delivery Address
-                    </span>
-                    <p className="font-bold text-foreground text-sm">{order.customer_name}</p>
-                    <p className="text-muted-foreground">Phone: +91 {order.phone}</p>
-                    <p className="text-muted-foreground leading-relaxed">{order.address}</p>
-                    <p className="font-bold text-foreground">Pincode: {order.pincode}</p>
-                    {order.gift_note && (
-                      <div className="mt-2 pt-2 border-t border-white/60 text-[11px]">
-                        <span className="font-bold text-lilac-deep inline-flex items-center gap-1">
-                          <Crown className="size-3 text-amber-600" />
-                          <span>Wax-Sealed Gift Note:</span>
+              <article key={order.id} id={"row-" + order.id} className="cms-record">
+                <button
+                  className="cms-summary cms-order-line"
+                  aria-expanded={expanded === order.id}
+                  onClick={() => setExpanded(expanded === order.id ? "" : order.id)}
+                >
+                  <span className="cms-monogram">
+                    {order.customer_name[0]?.toUpperCase() || "·"}
+                  </span>
+                  <span>
+                    <strong>{order.customer_name}</strong>
+                    <small>{order.order_number}</small>
+                  </span>
+                  <time>
+                    {new Date(order.created_at).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </time>
+                  <span className={"cms-status " + order.status}>{order.status}</span>
+                  <span className="cms-amount">
+                    <b>{rupees(order.amount_total)}</b>
+                    <small>{order.payment_status}</small>
+                  </span>
+                  <ChevronDown size={17} />
+                </button>
+                {expanded === order.id && (
+                  <div className="cms-details space-y-4">
+                    {/* Order Top Bar */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/50">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="font-mono text-sm font-black text-lilac-deep">
+                          {order.order_number}
                         </span>
-                        <p className="italic text-muted-foreground mt-0.5">"{order.gift_note}"</p>
+                        <span className="text-xs text-muted-foreground">
+                          {new Date(order.created_at).toLocaleString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                        <span className={"cms-status " + order.payment_status}>
+                          {order.payment_status}
+                        </span>
+                        {order.payment_id && (
+                          <span className="text-xs text-muted-foreground">{order.payment_id}</span>
+                        )}
                       </div>
-                    )}
-                  </div>
+                      {/* One-Click Pipeline Stepper & Actions */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {/* Advance to next pipeline stage */}
+                        {nextStatus && (
+                          <button
+                            onClick={() => onStatusChange(order.id, nextStatus)}
+                            className="clay-primary liquid-btn rounded-full px-3.5 py-1 text-xs font-bold shadow-sm inline-flex items-center gap-1.5 hover:scale-102"
+                          >
+                            <span>{statusConfig?.nextAction || `Advance to ${nextStatus}`}</span>
+                            <ArrowRight className="size-3" />
+                          </button>
+                        )}
 
-                  {/* Ordered Items */}
-                  <div className="md:col-span-4 space-y-2">
-                    <p className="font-bold text-muted-foreground uppercase text-[10px] tracking-wider">
-                      Ordered Items ({order.order_items?.length || 1})
-                    </p>
-                    <div className="divide-y divide-white/40 max-h-36 overflow-y-auto pr-1">
-                      {order.order_items?.map((item) => (
-                        <div
-                          key={item.id}
-                          className="py-1.5 flex items-center justify-between gap-2"
+                        {/* Status Dropdown */}
+                        <select
+                          aria-label="Update order status"
+                          value={order.status}
+                          onChange={(e) => onStatusChange(order.id, e.target.value as OrderStatus)}
+                          className="rounded-xl border border-white/80 bg-white/90 px-3 py-1 text-xs font-extrabold text-lilac-deep shadow-sm outline-none focus:ring-2 focus:ring-lilac-deep/30"
                         >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <img
-                              src={getOrderItemImageUrl(item)}
-                              alt={item.product_name}
-                              className="size-8 rounded-md object-cover flex-shrink-0"
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).src = logo;
-                              }}
-                            />
-                            <span className="truncate font-semibold text-foreground">
-                              {item.product_name}
+                          {ALL_STATUSES.map((s) => (
+                            <option key={s.status} value={s.status}>
+                              {s.label}
+                            </option>
+                          ))}
+                        </select>
+
+                        {/* Direct Call / Contact */}
+                        <a
+                          href={`tel:${order.phone}`}
+                          className="clay rounded-full px-3 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 inline-flex items-center gap-1"
+                          title="Call customer directly"
+                        >
+                          <Phone className="size-3.5" /> Call Customer
+                        </a>
+
+                        {/* Printable Packing Slip */}
+                        <button
+                          onClick={() => setSelectedPackingOrder(order)}
+                          className="clay rounded-full px-3 py-1 text-xs font-bold text-lilac-deep hover:bg-white/60 inline-flex items-center gap-1"
+                          title="Generate and print royal packing slip"
+                        >
+                          <Printer className="size-3.5" /> Packing Slip
+                        </button>
+
+                        {/* Wax-Sealed Gift Note Print */}
+                        {order.gift_note && (
+                          <button
+                            onClick={() => setSelectedGiftNoteOrder(order)}
+                            className="clay rounded-full px-3 py-1 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 inline-flex items-center gap-1 border border-amber-300 shadow-sm"
+                            title="Print wax-sealed calligraphy gift note"
+                          >
+                            <Gift className="size-3.5 text-amber-700" /> Gift Note
+                          </button>
+                        )}
+
+                        {/* Delete Order from Database */}
+                        <button
+                          type="button"
+                          onClick={() => onDeleteOrder(order.id)}
+                          className="clay rounded-full px-3 py-1 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 inline-flex items-center gap-1 border border-rose-200 transition-colors"
+                          title="Permanently remove this order and items from database"
+                        >
+                          <Trash2 className="size-3.5 text-rose-600" /> Delete
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Details Grid: Customer Info + Ordered Items + Courier Details */}
+                    <div className="grid gap-4 md:grid-cols-12 text-xs">
+                      {/* Customer Delivery Info */}
+                      <div className="md:col-span-4 rounded-2xl bg-white/60 p-3.5 border border-white/70 space-y-1.5">
+                        <span className="font-bold text-[10px] uppercase tracking-wider text-muted-foreground block">
+                          Delivery Address
+                        </span>
+                        <p className="font-bold text-foreground text-sm">{order.customer_name}</p>
+                        <p className="text-muted-foreground">Phone: +91 {order.phone}</p>
+                        <p className="text-muted-foreground leading-relaxed">{order.address}</p>
+                        <p className="font-bold text-foreground">Pincode: {order.pincode}</p>
+                        {order.gift_note && (
+                          <div className="mt-2 pt-2 border-t border-white/60 text-[11px]">
+                            <span className="font-bold text-lilac-deep inline-flex items-center gap-1">
+                              <Crown className="size-3 text-amber-600" />
+                              <span>Gift note</span>
+                            </span>
+                            <p className="italic text-muted-foreground mt-0.5">
+                              "{order.gift_note}"
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Ordered Items */}
+                      <div className="md:col-span-4 space-y-2">
+                        <p className="font-bold text-muted-foreground uppercase text-[10px] tracking-wider">
+                          Ordered items ({order.order_items?.length ?? 0})
+                        </p>
+                        <div className="divide-y divide-white/40 max-h-36 overflow-y-auto pr-1">
+                          {order.order_items?.map((item) => (
+                            <div
+                              key={item.id}
+                              className="py-1.5 flex items-center justify-between gap-2"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <img
+                                  src={getOrderItemImageUrl(item)}
+                                  alt={item.product_name}
+                                  className="size-8 rounded-md object-cover flex-shrink-0"
+                                  onError={(e) => {
+                                    (e.target as HTMLImageElement).src = logo;
+                                  }}
+                                />
+                                <span className="font-semibold text-foreground">
+                                  {item.product_name}
+                                </span>
+                              </div>
+                              <span className="font-bold text-muted-foreground whitespace-nowrap shrink-0">
+                                {item.quantity} × {rupees(item.unit_price)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="pt-2 border-t border-white/50 text-right font-black text-sm text-lilac-deep">
+                          Total: ₹{order.amount_total?.toLocaleString("en-IN")}
+                        </div>
+                      </div>
+
+                      {/* Courier Tracking & Dispatch Info */}
+                      <div className="md:col-span-4 rounded-2xl bg-white/60 p-3.5 border border-white/70 flex flex-col justify-between space-y-2">
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5">
+                            <span className="font-bold text-muted-foreground uppercase text-[10px] tracking-wider flex items-center gap-1">
+                              <Truck className="size-3 text-lilac-deep" /> Courier &amp; Tracking
                             </span>
                           </div>
-                          <span className="font-bold text-muted-foreground whitespace-nowrap">
-                            {item.quantity} × ₹{item.unit_price}
-                          </span>
+
+                          <div className="space-y-1.5">
+                            <input
+                              type="text"
+                              aria-label="Courier"
+                              placeholder="Courier name"
+                              value={currentInput.courier}
+                              onChange={(e) =>
+                                setCourierInputs((prev) => ({
+                                  ...prev,
+                                  [order.id]: { ...currentInput, courier: e.target.value },
+                                }))
+                              }
+                              className="w-full rounded-xl border border-white/80 bg-white/90 px-2.5 py-1 text-xs outline-none focus:border-lilac-deep font-medium"
+                            />
+
+                            <input
+                              type="text"
+                              aria-label="Tracking number"
+                              placeholder="Tracking number"
+                              value={currentInput.tracking}
+                              onChange={(e) =>
+                                setCourierInputs((prev) => ({
+                                  ...prev,
+                                  [order.id]: { ...currentInput, tracking: e.target.value },
+                                }))
+                              }
+                              className="w-full rounded-xl border border-white/80 bg-white/90 px-2.5 py-1 text-xs outline-none focus:border-lilac-deep font-mono"
+                            />
+
+                            <textarea
+                              rows={2}
+                              aria-label="Internal notes"
+                              placeholder="Internal notes"
+                              value={currentInput.notes}
+                              onChange={(e) =>
+                                setCourierInputs((prev) => ({
+                                  ...prev,
+                                  [order.id]: { ...currentInput, notes: e.target.value },
+                                }))
+                              }
+                              className="w-full rounded-xl border border-white/80 bg-white/80 p-2 text-xs outline-none focus:border-lilac-deep"
+                            />
+                          </div>
                         </div>
-                      ))}
-                    </div>
-                    <div className="pt-2 border-t border-white/50 text-right font-black text-sm text-lilac-deep">
-                      Total: ₹{order.amount_total?.toLocaleString("en-IN")}
-                    </div>
-                  </div>
 
-                  {/* Courier Tracking & Dispatch Info */}
-                  <div className="md:col-span-4 rounded-2xl bg-white/60 p-3.5 border border-white/70 flex flex-col justify-between space-y-2">
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <span className="font-bold text-muted-foreground uppercase text-[10px] tracking-wider flex items-center gap-1">
-                          <Truck className="size-3 text-lilac-deep" /> Courier &amp; Tracking
-                        </span>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <input
-                          type="text"
-                          placeholder="Courier (e.g. BlueDart, Delhivery, DTDC, India Post)"
-                          value={currentInput.courier}
-                          onChange={(e) =>
-                            setCourierInputs((prev) => ({
-                              ...prev,
-                              [order.id]: { ...currentInput, courier: e.target.value },
-                            }))
-                          }
-                          className="w-full rounded-xl border border-white/80 bg-white/90 px-2.5 py-1 text-xs outline-none focus:border-lilac-deep font-medium"
-                        />
-
-                        <input
-                          type="text"
-                          placeholder="Tracking / AWB Number"
-                          value={currentInput.tracking}
-                          onChange={(e) =>
-                            setCourierInputs((prev) => ({
-                              ...prev,
-                              [order.id]: { ...currentInput, tracking: e.target.value },
-                            }))
-                          }
-                          className="w-full rounded-xl border border-white/80 bg-white/90 px-2.5 py-1 text-xs outline-none focus:border-lilac-deep font-mono"
-                        />
-
-                        <textarea
-                          rows={2}
-                          placeholder="Internal craft notes (yarn batch, special requests)..."
-                          value={currentInput.notes}
-                          onChange={(e) =>
-                            setCourierInputs((prev) => ({
-                              ...prev,
-                              [order.id]: { ...currentInput, notes: e.target.value },
-                            }))
-                          }
-                          className="w-full rounded-xl border border-white/80 bg-white/80 p-2 text-xs outline-none focus:border-lilac-deep"
-                        />
+                        <div className="text-right pt-1">
+                          <button
+                            disabled={!courierInputs[order.id]}
+                            onClick={() => handleSaveOrderDetails(order.id)}
+                            className="clay rounded-full px-3.5 py-1 text-[11px] font-bold text-lilac-deep hover:bg-white/60 inline-flex items-center gap-1"
+                          >
+                            <Save className="size-3" /> Save Details
+                          </button>
+                        </div>
                       </div>
                     </div>
-
-                    <div className="text-right pt-1">
-                      <button
-                        onClick={() => handleSaveOrderDetails(order.id)}
-                        className="clay rounded-full px-3.5 py-1 text-[11px] font-bold text-lilac-deep hover:bg-white/60 inline-flex items-center gap-1"
-                      >
-                        <Save className="size-3" /> Save Details
-                      </button>
-                    </div>
                   </div>
-                </div>
-              </div>
+                )}
+              </article>
             );
           })}
         </div>
@@ -1264,7 +929,7 @@ function OrdersAdminSection({
 /* ─────────────────────────────────────────────────────────────
    PRODUCTS CMS COMPONENT
    ───────────────────────────────────────────────────────────── */
-function ProductsAdminSection() {
+function ProductsAdminSection({ focus }: { focus: FocusItem }) {
   const {
     adminProducts,
     loading,
@@ -1276,16 +941,58 @@ function ProductsAdminSection() {
     generateProductId,
   } = useProducts();
 
-  const [drafts, setDrafts] = useState<ProductDraft[]>([]);
+  // Keep local edits separate from data refreshed after saving another product.
+  const saved = useMemo(() => adminProducts.map(toDraft), [adminProducts]);
+  const [edits, setEdits] = useState<Map<string, ProductDraft>>(new Map());
+  const merge = (local: Map<string, ProductDraft>) => {
+    const ids = new Set(saved.map((d) => d.id));
+    return [
+      ...Array.from(local.values()).filter((d) => !ids.has(d.id)),
+      ...saved.map((d) => local.get(d.id) ?? d),
+    ];
+  };
+  const drafts = merge(edits);
+  function setDrafts(change: (items: ProductDraft[]) => ProductDraft[]) {
+    setEdits((prev) => {
+      const baseline = new Map(saved.map((d) => [d.id, d]));
+      return new Map(
+        change(merge(prev))
+          .filter((d) => baseline.get(d.id) !== d)
+          .map((d) => [d.id, d]),
+      );
+    });
+  }
+  function clearEdit(draft: ProductDraft) {
+    setEdits((prev) => {
+      if (prev.get(draft.id) !== draft) return prev;
+      const next = new Map(prev);
+      next.delete(draft.id);
+      return next;
+    });
+  }
+  useBlocker({
+    disabled: !edits.size,
+    enableBeforeUnload: true,
+    shouldBlockFn: () => !window.confirm("Leave Products and discard unsaved changes?"),
+  });
+  const [expanded, setExpanded] = useState(focus?.id ?? "");
+  useRevealRow(expanded);
+  const [visibility, setVisibility] = useState("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [savingId, setSavingId] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
+  function showDraft(id: string) {
+    setCategoryFilter("all");
+    setSearchTerm("");
+    setVisibility("all");
+    setExpanded(id);
+  }
   useEffect(() => {
-    setDrafts(adminProducts.map(toDraft));
-  }, [adminProducts]);
+    if (focus) showDraft(focus.id);
+  }, [focus]);
 
   const updateDraft = (id: string, patch: Partial<ProductDraft>) => {
     setDrafts((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
@@ -1296,10 +1003,10 @@ function ProductsAdminSection() {
   };
 
   const toggleSelectAll = () => {
-    if (selectedIds.length === filteredDrafts.length && filteredDrafts.length > 0) {
-      setSelectedIds([]);
+    if (filteredDrafts.length > 0 && filteredDrafts.every((d) => selectedIds.includes(d.id))) {
+      setSelectedIds((prev) => prev.filter((id) => !filteredDrafts.some((d) => d.id === id)));
     } else {
-      setSelectedIds(filteredDrafts.map((d) => d.id));
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...filteredDrafts.map((d) => d.id)])));
     }
   };
 
@@ -1320,7 +1027,7 @@ function ProductsAdminSection() {
       }),
     );
     setStatusMsg(
-      `Applied ${pct}% festive discount to ${selectedIds.length} creations! Click 'Save All Selected' to commit.`,
+      `Applied ${pct}% festive discount to ${selectedIds.length} creations! Choose Save selected to publish.`,
     );
     setTimeout(() => setStatusMsg(null), 4000);
   };
@@ -1348,9 +1055,12 @@ function ProductsAdminSection() {
       const toSave = drafts.filter((d) => selectedIds.includes(d.id));
       for (const draft of toSave) {
         const prod = draftToProduct(draft);
+        if (!prod.name || !prod.price) throw new Error("A product needs a title and price.");
         await saveProduct(prod);
+        clearEdit(draft);
+        setSelectedIds((prev) => prev.filter((id) => id !== draft.id));
       }
-      setStatusMsg(`Successfully saved all ${toSave.length} creations to CMS!`);
+      setStatusMsg(`Saved ${toSave.length} products.`);
       setSelectedIds([]);
       setTimeout(() => setStatusMsg(null), 4000);
     } catch (err: unknown) {
@@ -1394,6 +1104,7 @@ function ProductsAdminSection() {
     setSavingId("new");
     try {
       const newId = await generateProductId("doll");
+      if (drafts.some((d) => d.id === newId)) throw new Error("ID already in use. Try again.");
       const newDraft: ProductDraft = {
         id: newId,
         name: "New Crochet Design",
@@ -1404,7 +1115,7 @@ function ProductsAdminSection() {
         type: "doll",
         size: "Regular",
         tagline: "Handmade crochet amigurumi",
-        description: "Add details about materials, yarn type, and customization options here.",
+        description: "",
         imagesText: "",
         badge: "New",
         isNewArrival: true,
@@ -1416,6 +1127,7 @@ function ProductsAdminSection() {
         isIdLocked: true,
       };
       setDrafts((prev) => [newDraft, ...prev]);
+      showDraft(newDraft.id);
       setStatusMsg("New draft created! Fill in the details and click Save.");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "An error occurred";
@@ -1429,7 +1141,8 @@ function ProductsAdminSection() {
   const handleDuplicateProduct = async (original: ProductDraft) => {
     setSavingId(original.id);
     try {
-      const newId = `${original.id}-variant-${Math.floor(100 + Math.random() * 900)}`;
+      const newId = await generateProductId(original.type);
+      if (drafts.some((d) => d.id === newId)) throw new Error("ID already in use. Try again.");
       const clonedDraft: ProductDraft = {
         ...original,
         id: newId,
@@ -1440,6 +1153,7 @@ function ProductsAdminSection() {
       };
 
       setDrafts((prev) => [clonedDraft, ...prev]);
+      showDraft(clonedDraft.id);
       setStatusMsg(`Duplicated "${original.name}" as "${clonedDraft.name}" with ID: ${newId}`);
       setTimeout(() => setStatusMsg(null), 4000);
     } catch (err: unknown) {
@@ -1460,7 +1174,8 @@ function ProductsAdminSection() {
     setSavingId(draft.id);
     try {
       await saveProduct(product);
-      setStatusMsg(`Successfully saved "${product.name}" to CMS!`);
+      clearEdit(draft);
+      setStatusMsg(`Saved "${product.name}" to the catalogue.`);
       setTimeout(() => setStatusMsg(null), 3000);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "An error occurred";
@@ -1472,7 +1187,10 @@ function ProductsAdminSection() {
 
   const handleDeleteProduct = async (draft: ProductDraft) => {
     if (draft.isNew) {
-      setDrafts((prev) => prev.filter((d) => d.id !== draft.id));
+      if (!window.confirm("Discard this new product draft?")) return;
+      clearEdit(draft);
+      setExpanded("");
+      setSelectedIds((prev) => prev.filter((id) => id !== draft.id));
       return;
     }
 
@@ -1485,6 +1203,9 @@ function ProductsAdminSection() {
     setSavingId(draft.id);
     try {
       await deleteProduct(draft.id);
+      clearEdit(draft);
+      setExpanded("");
+      setSelectedIds((prev) => prev.filter((id) => id !== draft.id));
       setStatusMsg(`Removed CMS entry for ${draft.name}.`);
       setTimeout(() => setStatusMsg(null), 3000);
     } catch (err: unknown) {
@@ -1518,439 +1239,155 @@ function ProductsAdminSection() {
     }
   };
 
-  const filteredDrafts = useMemo(() => {
-    return drafts.filter((d) => {
-      const matchesCat = categoryFilter === "all" || d.type === categoryFilter;
-      const matchesSearch =
-        !searchTerm ||
-        d.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        d.id.toLowerCase().includes(searchTerm.toLowerCase());
-      return matchesCat && matchesSearch;
-    });
-  }, [drafts, categoryFilter, searchTerm]);
+  const filteredDrafts = drafts.filter((d) => {
+    if (d.id === expanded) return true;
+    const match =
+      visibility === "all" ||
+      (visibility === "edited"
+        ? edits.has(d.id)
+        : visibility === (d.isActive ? "active" : "hidden"));
+    return (
+      match &&
+      (categoryFilter === "all" || d.type === categoryFilter) &&
+      (d.name + " " + d.id).toLowerCase().includes(searchTerm.trim().toLowerCase())
+    );
+  });
 
   return (
     <div className="space-y-5">
-      {/* Top action header */}
-      <div className="liquid-glass rounded-3xl p-5 border border-white/60 flex flex-wrap items-center justify-between gap-4">
+      <div className="cms-title">
         <div>
-          <h2 className="font-display text-xl font-bold text-lilac-deep">Products</h2>
-          <p className="text-xs text-muted-foreground">
-            Edit product names, pricing, discounts, descriptions, photos, duplicate variants, or
-            publish new creations.
+          <h1>Products</h1>
+          <p>
+            {drafts.length} products · {drafts.filter((d) => d.isActive).length} active
+            {edits.size > 0 ? " · " + edits.size + " unsaved" : ""}
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 size-3.5 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder="Search products by title or ID..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="rounded-xl border border-white/80 bg-white/80 pl-9 pr-3 py-1.5 text-xs outline-none focus:border-lilac-deep"
-            />
-          </div>
-
-          {/* Category Filter */}
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="rounded-xl border border-white/80 bg-white/80 px-3 py-1.5 text-xs font-bold text-lilac-deep outline-none focus:border-lilac-deep"
-          >
-            <option value="all">All Categories ({drafts.length})</option>
-            <option value="doll">Dolls</option>
-            <option value="bouquet">Flowers &amp; Bouquets</option>
-            <option value="plushie">Plushies &amp; Animals</option>
-            <option value="keychain">Keychains &amp; Charms</option>
-            <option value="misc">Bookmarks &amp; Misc</option>
-          </select>
-
-          {/* Bulk Selection Toggle */}
-          <button
-            type="button"
-            onClick={toggleSelectAll}
-            className="clay rounded-xl px-3 py-1.5 text-xs font-bold text-lilac-deep hover:bg-white/60 inline-flex items-center gap-1.5 shadow-sm"
-            title="Select all products shown for bulk festive discount or badge assignment"
-          >
-            {selectedIds.length === filteredDrafts.length && filteredDrafts.length > 0 ? (
-              <CheckSquare className="size-3.5 text-lilac-deep" />
-            ) : (
-              <Square className="size-3.5 text-muted-foreground" />
-            )}
-            <span>
-              {selectedIds.length === filteredDrafts.length && filteredDrafts.length > 0
-                ? "Deselect All"
-                : `Select All (${filteredDrafts.length})`}
-            </span>
-          </button>
-
-          <button
-            onClick={handleAddNewProduct}
-            disabled={Boolean(savingId)}
-            className="clay-primary liquid-btn rounded-full px-4 py-2 text-xs font-bold shadow-md inline-flex items-center gap-1.5"
-          >
-            <Plus className="size-3.5" /> Add product
+        <button
+          className="cms-button primary"
+          onClick={handleAddNewProduct}
+          disabled={Boolean(savingId) || loading || !!error}
+        >
+          <Plus size={17} />
+          Add product
+        </button>
+      </div>
+      {error && (
+        <div className="cms-notice warning" role="alert">
+          The catalogue couldn’t be loaded. Your local edits are still here.
+          <button className="cms-button" onClick={() => void refreshProducts()}>
+            Retry
           </button>
         </div>
-      </div>
+      )}
+      <div className="cms-toolbar">
+        {/* Search */}
+        <div className="relative">
+          <Search className="absolute left-3 top-2.5 size-3.5 text-muted-foreground" />
+          <input
+            type="text"
+            aria-label="Search products"
+            placeholder="Search by name or ID"
+            value={searchTerm}
+            onChange={(e) => {
+              setExpanded("");
+              setSelectedIds([]);
+              setSearchTerm(e.target.value);
+            }}
+            className="rounded-xl border border-white/80 bg-white/80 pl-9 pr-3 py-1.5 text-xs outline-none focus:border-lilac-deep"
+          />
+        </div>
 
+        {/* Category Filter */}
+        <select
+          aria-label="Product category"
+          value={categoryFilter}
+          onChange={(e) => {
+            setExpanded("");
+            setSelectedIds([]);
+            setCategoryFilter(e.target.value);
+          }}
+          className="rounded-xl border border-white/80 bg-white/80 px-3 py-1.5 text-xs font-bold text-lilac-deep outline-none focus:border-lilac-deep"
+        >
+          <option value="all">All Categories ({drafts.length})</option>
+          <option value="doll">Dolls</option>
+          <option value="bouquet">Flowers &amp; Bouquets</option>
+          <option value="plushie">Plushies &amp; Animals</option>
+          <option value="keychain">Keychains &amp; Charms</option>
+          <option value="misc">Bookmarks &amp; Misc</option>
+        </select>
+
+        <select
+          aria-label="Product visibility"
+          value={visibility}
+          onChange={(e) => {
+            setExpanded("");
+            setSelectedIds([]);
+            setVisibility(e.target.value);
+          }}
+          className="rounded-xl border px-3 text-sm"
+        >
+          <option value="all">All products</option>
+          <option value="active">Active</option>
+          <option value="hidden">Hidden</option>
+          <option value="edited">Unsaved changes</option>
+        </select>
+        {/* Bulk Selection Toggle */}
+        <button
+          type="button"
+          onClick={toggleSelectAll}
+          disabled={!filteredDrafts.length || !!savingId || !!error}
+          className="clay rounded-xl px-3 py-1.5 text-xs font-bold text-lilac-deep hover:bg-white/60 inline-flex items-center gap-1.5 shadow-sm"
+          title="Select all products shown for bulk festive discount or badge assignment"
+        >
+          {filteredDrafts.length > 0 && filteredDrafts.every((d) => selectedIds.includes(d.id)) ? (
+            <CheckSquare className="size-3.5 text-lilac-deep" />
+          ) : (
+            <Square className="size-3.5 text-muted-foreground" />
+          )}
+          <span>
+            {filteredDrafts.length > 0 && filteredDrafts.every((d) => selectedIds.includes(d.id))
+              ? "Deselect All"
+              : `Select All (${filteredDrafts.length})`}
+          </span>
+        </button>
+      </div>
+      {loading && !drafts.length && (
+        <p role="status" className="cms-empty">
+          Loading products…
+        </p>
+      )}
+      {!loading && !error && !filteredDrafts.length && (
+        <div className="cms-panel cms-empty">
+          {drafts.length ? (
+            <>
+              <p>No matching products.</p>
+              <button className="cms-button" onClick={() => showDraft("")}>
+                Clear filters
+              </button>
+            </>
+          ) : (
+            "Add your first product to get started."
+          )}
+        </div>
+      )}
       {statusMsg && (
         <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800 font-semibold">
           {statusMsg}
         </div>
       )}
 
-      {/* Products Grid / Editor List */}
-      <div className="space-y-6">
-        {filteredDrafts.map((draft) => {
-          const isSaving = savingId === draft.id;
-          const imageList = draft.imagesText.split(/\r?\n/).filter(Boolean);
-          const orig = parsePriceValue(draft.originalPrice);
-          const sell = parsePriceValue(draft.sellingPrice);
-          const savings = orig > sell ? orig - sell : 0;
-
-          return (
-            <article
-              key={draft.id}
-              className={`liquid-glass rounded-3xl p-6 border transition-all shadow-sm ${
-                draft.isActive ? "border-white/70" : "border-slate-300 opacity-75 bg-slate-50/50"
-              }`}
-            >
-              {/* Draft Header: ID, Status Badges, Actions */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/50">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => toggleSelect(draft.id)}
-                    className={`p-1 rounded-lg transition-colors flex items-center justify-center ${
-                      selectedIds.includes(draft.id)
-                        ? "text-lilac-deep bg-lilac/20"
-                        : "text-muted-foreground hover:text-lilac-deep"
-                    }`}
-                    title={selectedIds.includes(draft.id) ? "Deselect" : "Select for bulk action"}
-                  >
-                    {selectedIds.includes(draft.id) ? (
-                      <CheckSquare className="size-4 text-lilac-deep" />
-                    ) : (
-                      <Square className="size-4 text-muted-foreground" />
-                    )}
-                  </button>
-                  <span className="font-mono text-xs font-black bg-white/80 px-2.5 py-1 rounded-lg border border-white/80 text-lilac-deep">
-                    {draft.id}
-                  </span>
-                  {draft.isCmsProduct && (
-                    <span className="bg-purple-100 text-purple-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                      CMS Synced
-                    </span>
-                  )}
-                  {!draft.isActive && (
-                    <span className="bg-rose-100 text-rose-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                      Hidden from Store
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* Duplicate Product */}
-                  <button
-                    onClick={() => handleDuplicateProduct(draft)}
-                    disabled={isSaving}
-                    className="clay rounded-full px-3 py-1 text-xs font-bold text-lilac-deep hover:bg-white/60 inline-flex items-center gap-1 shadow-sm"
-                    title="Clone this creation into a new draft"
-                  >
-                    <Copy className="size-3.5" /> Duplicate
-                  </button>
-
-                  {/* Active/Hidden Toggle */}
-                  <button
-                    onClick={() => updateDraft(draft.id, { isActive: !draft.isActive })}
-                    className={`rounded-full px-3 py-1 text-xs font-bold transition-all inline-flex items-center gap-1 ${
-                      draft.isActive
-                        ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                        : "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                    }`}
-                  >
-                    {draft.isActive ? (
-                      <Eye className="size-3.5" />
-                    ) : (
-                      <EyeOff className="size-3.5" />
-                    )}
-                    {draft.isActive ? "Active" : "Hidden"}
-                  </button>
-
-                  {/* Save button */}
-                  <button
-                    onClick={() => handleSaveProduct(draft)}
-                    disabled={isSaving}
-                    className="clay-primary liquid-btn rounded-full px-4 py-1.5 text-xs font-bold shadow-md inline-flex items-center gap-1.5 hover:scale-102"
-                  >
-                    <Save className="size-3.5" />
-                    {isSaving ? "Saving..." : "Save Product"}
-                  </button>
-
-                  {/* Delete / Revert button */}
-                  <button
-                    onClick={() => handleDeleteProduct(draft)}
-                    disabled={isSaving}
-                    className="rounded-full p-2 text-rose-500 hover:bg-rose-50 hover:text-rose-700 transition-colors"
-                    title="Delete or revert product"
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Split Editor Layout: Form on Left + Live Preview on Right */}
-              <div className="grid gap-6 lg:grid-cols-12 pt-4">
-                {/* Form Fields: 8 columns */}
-                <div className="lg:col-span-8 space-y-4 text-xs">
-                  <div className="grid gap-3 sm:grid-cols-12">
-                    {/* Product Name */}
-                    <div className="sm:col-span-8">
-                      <label className="block font-bold text-foreground mb-1">
-                        Product Title *
-                      </label>
-                      <input
-                        type="text"
-                        value={draft.name}
-                        onChange={(e) => updateDraft(draft.id, { name: e.target.value })}
-                        className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-xs font-bold outline-none focus:border-lilac-deep"
-                      />
-                    </div>
-
-                    {/* Category */}
-                    <div className="sm:col-span-4">
-                      <label className="block font-bold text-foreground mb-1">Category</label>
-                      <select
-                        value={draft.type}
-                        onChange={(e) =>
-                          updateDraft(draft.id, { type: e.target.value as ProductType })
-                        }
-                        className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-xs font-bold text-lilac-deep outline-none focus:border-lilac-deep"
-                      >
-                        <option value="doll">Doll</option>
-                        <option value="bouquet">Bouquet / Flower</option>
-                        <option value="plushie">Plushie / Animal</option>
-                        <option value="keychain">Keychain / Charm</option>
-                        <option value="misc">Bookmark / Misc</option>
-                      </select>
-                    </div>
-
-                    {/* Size */}
-                    <div className="sm:col-span-6">
-                      <label className="block font-bold text-foreground mb-1">
-                        Size / Dimensions
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. 5 inches · 12.7 cm"
-                        value={draft.size}
-                        onChange={(e) => updateDraft(draft.id, { size: e.target.value })}
-                        className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-xs outline-none focus:border-lilac-deep"
-                      />
-                    </div>
-
-                    {/* Tagline */}
-                    <div className="sm:col-span-6">
-                      <label className="block font-bold text-foreground mb-1">Tagline</label>
-                      <input
-                        type="text"
-                        placeholder="Brief catchphrase shown in store..."
-                        value={draft.tagline}
-                        onChange={(e) => updateDraft(draft.id, { tagline: e.target.value })}
-                        className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-xs outline-none focus:border-lilac-deep"
-                      />
-                    </div>
-
-                    {/* Pricing Grid */}
-                    <div className="sm:col-span-4">
-                      <label className="block font-bold text-foreground mb-1">
-                        Original Price (Strike)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. ₹1,800"
-                        value={draft.originalPrice}
-                        onChange={(e) =>
-                          handlePricingChange(draft.id, "originalPrice", e.target.value)
-                        }
-                        className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-xs outline-none focus:border-lilac-deep"
-                      />
-                    </div>
-
-                    <div className="sm:col-span-4">
-                      <label className="block font-bold text-foreground mb-1">
-                        Selling Price *
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. ₹1,499"
-                        value={draft.sellingPrice}
-                        onChange={(e) =>
-                          handlePricingChange(draft.id, "sellingPrice", e.target.value)
-                        }
-                        className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-xs font-bold text-emerald-700 outline-none focus:border-lilac-deep"
-                      />
-                    </div>
-
-                    <div className="sm:col-span-4">
-                      <label className="block font-bold text-foreground mb-1">Discount %</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. 15"
-                        value={draft.discountPercent}
-                        onChange={(e) =>
-                          handlePricingChange(draft.id, "discountPercent", e.target.value)
-                        }
-                        className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-xs font-bold text-purple-700 outline-none focus:border-lilac-deep"
-                      />
-                    </div>
-
-                    {/* Discount & Savings Info */}
-                    {savings > 0 && (
-                      <div className="sm:col-span-12 rounded-xl bg-purple-50/70 border border-purple-200/70 px-3 py-1.5 text-[11px] text-purple-800 font-semibold flex items-center justify-between">
-                        <span className="inline-flex items-center gap-1">
-                          <Sparkles className="size-3 text-purple-600 inline" /> Customer saves ₹
-                          {savings.toLocaleString("en-IN")} ({draft.discountPercent}% OFF)
-                        </span>
-                        <span className="font-normal text-muted-foreground">
-                          Original ₹{orig} → Selling ₹{sell}
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Badge Selection & Quick Presets */}
-                    <div className="sm:col-span-12 space-y-1.5">
-                      <label className="block font-bold text-foreground">Store Badge</label>
-                      <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-                        {BADGE_PRESETS.map((b) => (
-                          <button
-                            key={b}
-                            type="button"
-                            onClick={() => updateDraft(draft.id, { badge: b })}
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-all ${
-                              draft.badge === b
-                                ? "bg-lilac-deep text-white border-lilac-deep"
-                                : "bg-white/80 text-lilac-deep border-white/90 hover:bg-lilac/20"
-                            }`}
-                          >
-                            {b}
-                          </button>
-                        ))}
-                      </div>
-                      <input
-                        type="text"
-                        placeholder="Custom badge text..."
-                        value={draft.badge}
-                        onChange={(e) => updateDraft(draft.id, { badge: e.target.value })}
-                        className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-1.5 text-xs outline-none focus:border-lilac-deep"
-                      />
-                    </div>
-
-                    {/* Description */}
-                    <div className="sm:col-span-12">
-                      <label className="block font-bold text-foreground mb-1">
-                        Product Description
-                      </label>
-                      <textarea
-                        rows={3}
-                        value={draft.description}
-                        onChange={(e) => updateDraft(draft.id, { description: e.target.value })}
-                        className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-xs outline-none focus:border-lilac-deep leading-relaxed"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Images Upload & URLs */}
-                  <div className="rounded-2xl bg-white/60 p-3.5 border border-white/70 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-foreground text-xs">
-                        Product Photos ({imageList.length})
-                      </span>
-                      <label className="clay rounded-full px-3 py-1 text-[11px] font-bold text-lilac-deep cursor-pointer hover:bg-white/60 inline-flex items-center gap-1">
-                        <Upload className="size-3" /> Upload Photo
-                        <input
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          className="hidden"
-                          onChange={(e) => handleFileUpload(draft, e.target.files)}
-                        />
-                      </label>
-                    </div>
-
-                    {/* Thumbnails preview */}
-                    {imageList.length > 0 && (
-                      <div className="flex flex-wrap gap-2.5">
-                        {imageList.map((imgUrl, i) => (
-                          <div
-                            key={i}
-                            className="relative size-16 rounded-xl overflow-hidden shadow-sm border border-white/80 group"
-                          >
-                            <img src={imgUrl} alt="" className="size-full object-cover" />
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const next = imageList.filter((_, idx) => idx !== i);
-                                updateDraft(draft.id, { imagesText: next.join("\n") });
-                              }}
-                              className="absolute top-1 right-1 size-4 rounded-full bg-rose-600 text-white flex items-center justify-center text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"
-                              title="Remove image"
-                            >
-                              ×
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    <div>
-                      <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
-                        Image URLs (one URL per line):
-                      </label>
-                      <textarea
-                        rows={2}
-                        placeholder="https://... or /src/assets/..."
-                        value={draft.imagesText}
-                        onChange={(e) => updateDraft(draft.id, { imagesText: e.target.value })}
-                        className="w-full rounded-xl border border-white/80 bg-white/80 p-2 font-mono text-[11px] outline-none focus:border-lilac-deep"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Live Card Preview: 4 columns */}
-                <div className="lg:col-span-4 flex flex-col items-center justify-start border-t lg:border-t-0 lg:border-l border-white/60 pt-4 lg:pt-0 lg:pl-6">
-                  <ProductPreviewCard
-                    name={draft.name}
-                    price={draft.price}
-                    originalPrice={draft.originalPrice}
-                    sellingPrice={draft.sellingPrice}
-                    discountPercent={draft.discountPercent}
-                    badge={draft.badge}
-                    tagline={draft.tagline}
-                    imagesText={draft.imagesText}
-                    type={draft.type}
-                    isActive={draft.isActive}
-                  />
-                </div>
-              </div>
-            </article>
-          );
-        })}
-      </div>
-
-      {/* Sticky Floating Bulk Action Bar */}
+      {/* Bulk actions stay in the document flow on small screens */}
       {selectedIds.length > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-[95%] max-w-4xl bg-lilac-deep/95 backdrop-blur-2xl text-white rounded-3xl p-4 shadow-2xl border border-white/20 flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-4 duration-200">
+        <fieldset
+          disabled={!!savingId || !!error}
+          className="cms-bulk bg-lilac-deep/95 backdrop-blur-2xl text-white rounded-3xl p-4 shadow-2xl border border-white/20 flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-4 duration-200"
+        >
           <div className="flex items-center gap-2">
             <span className="bg-white/20 text-white size-7 rounded-full flex items-center justify-center font-black text-xs">
               {selectedIds.length}
             </span>
-            <span className="text-xs font-bold">Creations Selected</span>
+            <span className="text-xs font-bold">selected</span>
             <button
               type="button"
               onClick={() => setSelectedIds([])}
@@ -1963,7 +1400,7 @@ function ProductsAdminSection() {
           <div className="flex flex-wrap items-center gap-2">
             {/* Quick Festive Discount */}
             <div className="flex items-center gap-1 bg-white/10 rounded-full p-1 text-[11px] font-bold">
-              <span className="px-2 text-white/80">Festive %:</span>
+              <span className="px-2 text-white/80">Discount</span>
               <button
                 type="button"
                 onClick={() => handleBulkDiscount(10)}
@@ -2031,11 +1468,421 @@ function ProductsAdminSection() {
               className="clay-primary liquid-btn rounded-full px-4 py-1.5 text-xs font-black shadow-lg inline-flex items-center gap-1.5 text-lilac-deep bg-white hover:bg-white/90"
             >
               <Save className="size-3.5" />
-              {savingId === "bulk" ? "Saving..." : "Save to CMS"}
+              {savingId === "bulk" ? "Saving..." : "Save selected"}
             </button>
           </div>
-        </div>
+        </fieldset>
       )}
+      {/* Products Grid / Editor List */}
+      <div className="cms-records cms-panel">
+        {filteredDrafts.map((draft) => {
+          const isSaving = savingId === draft.id;
+          const imageList = draft.imagesText.split(/\r?\n/).filter(Boolean);
+          const orig = parsePriceValue(draft.originalPrice);
+          const sell = parsePriceValue(draft.sellingPrice);
+          const savings = orig > sell ? orig - sell : 0;
+
+          return (
+            <article className="cms-record" id={"row-" + draft.id} key={draft.id}>
+              <div className="cms-product-line">
+                <label className="cms-check">
+                  <input
+                    type="checkbox"
+                    aria-label={"Select " + draft.name}
+                    disabled={!!savingId || !!error}
+                    checked={selectedIds.includes(draft.id)}
+                    onChange={() => toggleSelect(draft.id)}
+                  />
+                </label>
+                <button
+                  className="cms-summary cms-product"
+                  aria-expanded={expanded === draft.id}
+                  onClick={() => setExpanded(expanded === draft.id ? "" : draft.id)}
+                >
+                  {imageList[0] ? (
+                    <img src={imageList[0]} alt="" loading="lazy" />
+                  ) : (
+                    <span className="cms-monogram">
+                      <Package size={19} />
+                    </span>
+                  )}
+                  <span>
+                    <strong>{draft.name || "Untitled product"}</strong>
+                    <small>
+                      {draft.id}
+                      {edits.has(draft.id) ? " · Unsaved" : ""}
+                    </small>
+                  </span>
+                  <span className="cms-category">{draft.type}</span>
+                  <span className={"cms-status " + (draft.isActive ? "delivered" : "cancelled")}>
+                    {draft.isNew ? "Draft" : draft.isActive ? "Active" : "Hidden"}
+                  </span>
+                  <b>{draft.sellingPrice || draft.price}</b>
+                  <ChevronDown size={17} />
+                </button>
+              </div>
+              {expanded === draft.id && (
+                <fieldset className="cms-details" disabled={!!savingId || !!error}>
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b">
+                    <strong className="text-sm">
+                      {edits.has(draft.id) ? "Unsaved changes" : "Product details"}
+                    </strong>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {/* Duplicate Product */}
+                      <button
+                        onClick={() => handleDuplicateProduct(draft)}
+                        disabled={isSaving}
+                        className="clay rounded-full px-3 py-1 text-xs font-bold text-lilac-deep hover:bg-white/60 inline-flex items-center gap-1 shadow-sm"
+                        title="Clone this creation into a new draft"
+                      >
+                        <Copy className="size-3.5" /> Duplicate
+                      </button>
+
+                      {/* Active/Hidden Toggle */}
+                      <button
+                        onClick={() => updateDraft(draft.id, { isActive: !draft.isActive })}
+                        className={`rounded-full px-3 py-1 text-xs font-bold transition-all inline-flex items-center gap-1 ${
+                          draft.isActive
+                            ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                            : "bg-slate-200 text-slate-700 hover:bg-slate-300"
+                        }`}
+                      >
+                        {draft.isActive ? (
+                          <Eye className="size-3.5" />
+                        ) : (
+                          <EyeOff className="size-3.5" />
+                        )}
+                        {draft.isActive ? "Active" : "Hidden"}
+                      </button>
+
+                      {/* Save button */}
+                      <button
+                        onClick={() => handleSaveProduct(draft)}
+                        disabled={isSaving}
+                        className="clay-primary liquid-btn rounded-full px-4 py-1.5 text-xs font-bold shadow-md inline-flex items-center gap-1.5 hover:scale-102"
+                      >
+                        <Save className="size-3.5" />
+                        {isSaving ? "Saving..." : "Save Product"}
+                      </button>
+
+                      {/* Delete / Revert button */}
+                      <button
+                        onClick={() => handleDeleteProduct(draft)}
+                        disabled={isSaving}
+                        className="rounded-full p-2 text-rose-500 hover:bg-rose-50 hover:text-rose-700 transition-colors"
+                        title="Delete or revert product"
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Split Editor Layout: Form on Left + Live Preview on Right */}
+                  <div className="grid gap-6 lg:grid-cols-12 pt-4">
+                    {/* Form Fields: 8 columns */}
+                    <div className="lg:col-span-8 space-y-4 text-xs">
+                      <div className="grid gap-3 sm:grid-cols-12">
+                        {/* Product Name */}
+                        <div className="sm:col-span-8">
+                          <label
+                            htmlFor="admin-field-1"
+                            className="block font-bold text-foreground mb-1"
+                          >
+                            Product Title *
+                          </label>
+                          <input
+                            id="admin-field-1"
+                            type="text"
+                            value={draft.name}
+                            onChange={(e) => updateDraft(draft.id, { name: e.target.value })}
+                            className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-xs font-bold outline-none focus:border-lilac-deep"
+                          />
+                        </div>
+
+                        {/* Category */}
+                        <div className="sm:col-span-4">
+                          <label
+                            htmlFor="admin-field-2"
+                            className="block font-bold text-foreground mb-1"
+                          >
+                            Category
+                          </label>
+                          <select
+                            id="admin-field-2"
+                            value={draft.type}
+                            onChange={(e) =>
+                              updateDraft(draft.id, { type: e.target.value as ProductType })
+                            }
+                            className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-xs font-bold text-lilac-deep outline-none focus:border-lilac-deep"
+                          >
+                            <option value="doll">Doll</option>
+                            <option value="bouquet">Bouquet / Flower</option>
+                            <option value="plushie">Plushie / Animal</option>
+                            <option value="keychain">Keychain / Charm</option>
+                            <option value="misc">Bookmark / Misc</option>
+                          </select>
+                        </div>
+
+                        {/* Size */}
+                        <div className="sm:col-span-6">
+                          <label
+                            htmlFor="admin-field-3"
+                            className="block font-bold text-foreground mb-1"
+                          >
+                            Size / Dimensions
+                          </label>
+                          <input
+                            id="admin-field-3"
+                            type="text"
+                            placeholder="e.g. 5 inches · 12.7 cm"
+                            value={draft.size}
+                            onChange={(e) => updateDraft(draft.id, { size: e.target.value })}
+                            className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-xs outline-none focus:border-lilac-deep"
+                          />
+                        </div>
+
+                        {/* Tagline */}
+                        <div className="sm:col-span-6">
+                          <label
+                            htmlFor="admin-field-4"
+                            className="block font-bold text-foreground mb-1"
+                          >
+                            Tagline
+                          </label>
+                          <input
+                            id="admin-field-4"
+                            type="text"
+                            placeholder="Brief catchphrase shown in store..."
+                            value={draft.tagline}
+                            onChange={(e) => updateDraft(draft.id, { tagline: e.target.value })}
+                            className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-xs outline-none focus:border-lilac-deep"
+                          />
+                        </div>
+
+                        {/* Pricing Grid */}
+                        <div className="sm:col-span-4">
+                          <label
+                            htmlFor="admin-field-5"
+                            className="block font-bold text-foreground mb-1"
+                          >
+                            Original Price (Strike)
+                          </label>
+                          <input
+                            id="admin-field-5"
+                            type="text"
+                            placeholder="e.g. ₹1,800"
+                            value={draft.originalPrice}
+                            onChange={(e) =>
+                              handlePricingChange(draft.id, "originalPrice", e.target.value)
+                            }
+                            className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-xs outline-none focus:border-lilac-deep"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-4">
+                          <label
+                            htmlFor="admin-field-6"
+                            className="block font-bold text-foreground mb-1"
+                          >
+                            Selling Price *
+                          </label>
+                          <input
+                            id="admin-field-6"
+                            type="text"
+                            placeholder="e.g. ₹1,499"
+                            value={draft.sellingPrice}
+                            onChange={(e) =>
+                              handlePricingChange(draft.id, "sellingPrice", e.target.value)
+                            }
+                            className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-xs font-bold text-emerald-700 outline-none focus:border-lilac-deep"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-4">
+                          <label
+                            htmlFor="admin-field-7"
+                            className="block font-bold text-foreground mb-1"
+                          >
+                            Discount %
+                          </label>
+                          <input
+                            id="admin-field-7"
+                            type="text"
+                            placeholder="e.g. 15"
+                            value={draft.discountPercent}
+                            onChange={(e) =>
+                              handlePricingChange(draft.id, "discountPercent", e.target.value)
+                            }
+                            className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-xs font-bold text-purple-700 outline-none focus:border-lilac-deep"
+                          />
+                        </div>
+
+                        {/* Discount & Savings Info */}
+                        {savings > 0 && (
+                          <div className="sm:col-span-12 rounded-xl bg-purple-50/70 border border-purple-200/70 px-3 py-1.5 text-[11px] text-purple-800 font-semibold flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1">
+                              <Sparkles className="size-3 text-purple-600 inline" /> Customer saves
+                              ₹{savings.toLocaleString("en-IN")} ({draft.discountPercent}% OFF)
+                            </span>
+                            <span className="font-normal text-muted-foreground">
+                              Original ₹{orig} → Selling ₹{sell}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Badge Selection & Quick Presets */}
+                        <div className="sm:col-span-12 space-y-1.5">
+                          <label className="block font-bold text-foreground">Store Badge</label>
+                          <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                            {BADGE_PRESETS.map((b) => (
+                              <button
+                                key={b}
+                                type="button"
+                                onClick={() => updateDraft(draft.id, { badge: b })}
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-all ${
+                                  draft.badge === b
+                                    ? "bg-lilac-deep text-white border-lilac-deep"
+                                    : "bg-white/80 text-lilac-deep border-white/90 hover:bg-lilac/20"
+                                }`}
+                              >
+                                {b}
+                              </button>
+                            ))}
+                          </div>
+                          <input
+                            type="text"
+                            placeholder="Custom badge text..."
+                            value={draft.badge}
+                            onChange={(e) => updateDraft(draft.id, { badge: e.target.value })}
+                            className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-1.5 text-xs outline-none focus:border-lilac-deep"
+                          />
+                        </div>
+
+                        {/* Description */}
+                        <div className="sm:col-span-12">
+                          <label
+                            htmlFor="admin-field-8"
+                            className="block font-bold text-foreground mb-1"
+                          >
+                            Product Description
+                          </label>
+                          <textarea
+                            id="admin-field-8"
+                            rows={3}
+                            value={draft.description}
+                            onChange={(e) => updateDraft(draft.id, { description: e.target.value })}
+                            className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-xs outline-none focus:border-lilac-deep leading-relaxed"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Images Upload & URLs */}
+                      <div className="rounded-2xl bg-white/60 p-3.5 border border-white/70 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-foreground text-xs">
+                            Product Photos ({imageList.length})
+                          </span>
+                          <label className="clay rounded-full px-3 py-1 text-[11px] font-bold text-lilac-deep cursor-pointer hover:bg-white/60 inline-flex items-center gap-1">
+                            <Upload className="size-3" /> Upload Photo
+                            <input
+                              type="file"
+                              accept="image/*"
+                              multiple
+                              className="hidden"
+                              onChange={(e) => handleFileUpload(draft, e.target.files)}
+                            />
+                          </label>
+                        </div>
+
+                        {/* Thumbnails preview */}
+                        {imageList.length > 0 && (
+                          <div className="flex flex-wrap gap-2.5">
+                            {imageList.map((imgUrl, i) => (
+                              <div
+                                key={i}
+                                className="relative size-16 rounded-xl overflow-hidden shadow-sm border border-white/80 group"
+                              >
+                                <img src={imgUrl} alt="" className="size-full object-cover" />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = imageList.filter((_, idx) => idx !== i);
+                                    updateDraft(draft.id, { imagesText: next.join("\n") });
+                                  }}
+                                  className="absolute top-1 right-1 size-4 rounded-full bg-rose-600 text-white flex items-center justify-center text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"
+                                  title="Remove image"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        <div>
+                          <label
+                            htmlFor="admin-field-9"
+                            className="block text-[11px] font-semibold text-muted-foreground mb-1"
+                          >
+                            Image URLs (one URL per line):
+                          </label>
+                          <textarea
+                            id="admin-field-9"
+                            rows={2}
+                            placeholder="https://... or /src/assets/..."
+                            value={draft.imagesText}
+                            onChange={(e) => updateDraft(draft.id, { imagesText: e.target.value })}
+                            className="w-full rounded-xl border border-white/80 bg-white/80 p-2 font-mono text-[11px] outline-none focus:border-lilac-deep"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Live Card Preview: 4 columns */}
+                    <div className="lg:col-span-4 flex flex-col items-center justify-start border-t lg:border-t-0 lg:border-l border-white/60 pt-4 lg:pt-0 lg:pl-6">
+                      <ProductPreviewCard
+                        name={draft.name}
+                        price={draft.price}
+                        originalPrice={draft.originalPrice}
+                        sellingPrice={draft.sellingPrice}
+                        discountPercent={draft.discountPercent}
+                        badge={draft.badge}
+                        tagline={draft.tagline}
+                        imagesText={draft.imagesText}
+                        type={draft.type}
+                        isActive={draft.isActive}
+                      />
+                    </div>
+                  </div>
+                  {edits.has(draft.id) && (
+                    <div className="cms-save-line">
+                      <button
+                        className="cms-button"
+                        onClick={() => {
+                          if (draft.isNew) {
+                            void handleDeleteProduct(draft);
+                            return;
+                          }
+                          clearEdit(draft);
+                        }}
+                      >
+                        Discard edits
+                      </button>
+                      <button
+                        className="cms-button primary"
+                        onClick={() => void handleSaveProduct(draft)}
+                      >
+                        <Save size={16} />
+                        Save changes
+                      </button>
+                    </div>
+                  )}
+                </fieldset>
+              )}
+            </article>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -2132,13 +1979,10 @@ function InventoryAdminSection() {
   return (
     <div className="space-y-6">
       {/* Top Banner & Control Bar */}
-      <div className="liquid-glass rounded-3xl p-5 border border-white/60 flex flex-wrap items-center justify-between gap-4">
+      <div className="cms-title cms-secondary">
         <div>
-          <h2 className="font-display text-xl font-bold text-lilac-deep">Yarn &amp; supplies</h2>
-          <p className="text-xs text-muted-foreground">
-            Track crochet milk cotton yarn spools, safety eyes, gold clasps, royal wax beads, and
-            packaging materials.
-          </p>
+          <h1>Yarn &amp; supplies</h1>
+          <p>Track quantities, costs and supplies running low.</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -2275,8 +2119,11 @@ function InventoryAdminSection() {
 
           <div className="grid gap-4 sm:grid-cols-12 text-xs">
             <div className="sm:col-span-6">
-              <label className="block font-bold text-foreground mb-1">Material Name *</label>
+              <label htmlFor="admin-field-10" className="block font-bold text-foreground mb-1">
+                Material Name *
+              </label>
               <input
+                id="admin-field-10"
                 type="text"
                 required
                 placeholder="e.g. Milk Cotton Yarn — Sky Blue"
@@ -2287,8 +2134,11 @@ function InventoryAdminSection() {
             </div>
 
             <div className="sm:col-span-3">
-              <label className="block font-bold text-foreground mb-1">Category</label>
+              <label htmlFor="admin-field-11" className="block font-bold text-foreground mb-1">
+                Category
+              </label>
               <select
+                id="admin-field-11"
                 value={newItem.category}
                 onChange={(e) =>
                   setNewItem({
@@ -2306,8 +2156,11 @@ function InventoryAdminSection() {
             </div>
 
             <div className="sm:col-span-3">
-              <label className="block font-bold text-foreground mb-1">Unit</label>
+              <label htmlFor="admin-field-12" className="block font-bold text-foreground mb-1">
+                Unit
+              </label>
               <input
+                id="admin-field-12"
                 type="text"
                 placeholder="spools, pairs, pcs, boxes"
                 value={newItem.unit}
@@ -2317,8 +2170,11 @@ function InventoryAdminSection() {
             </div>
 
             <div className="sm:col-span-3">
-              <label className="block font-bold text-foreground mb-1">Current Quantity</label>
+              <label htmlFor="admin-field-13" className="block font-bold text-foreground mb-1">
+                Current Quantity
+              </label>
               <input
+                id="admin-field-13"
                 type="number"
                 min="0"
                 value={newItem.quantity}
@@ -2328,8 +2184,11 @@ function InventoryAdminSection() {
             </div>
 
             <div className="sm:col-span-3">
-              <label className="block font-bold text-foreground mb-1">Min. Threshold (Alert)</label>
+              <label htmlFor="admin-field-14" className="block font-bold text-foreground mb-1">
+                Min. Threshold (Alert)
+              </label>
               <input
+                id="admin-field-14"
                 type="number"
                 min="1"
                 value={newItem.minThreshold}
@@ -2341,8 +2200,11 @@ function InventoryAdminSection() {
             </div>
 
             <div className="sm:col-span-3">
-              <label className="block font-bold text-foreground mb-1">Cost Per Unit (₹)</label>
+              <label htmlFor="admin-field-15" className="block font-bold text-foreground mb-1">
+                Cost Per Unit (₹)
+              </label>
               <input
+                id="admin-field-15"
                 type="number"
                 min="0"
                 value={newItem.costPerUnit}
@@ -2372,8 +2234,11 @@ function InventoryAdminSection() {
             </div>
 
             <div className="sm:col-span-12">
-              <label className="block font-bold text-foreground mb-1">Supplier / Vendor</label>
+              <label htmlFor="admin-field-16" className="block font-bold text-foreground mb-1">
+                Supplier / Vendor
+              </label>
               <input
+                id="admin-field-16"
                 type="text"
                 placeholder="e.g. Vardhman Premium, Ganga Soft, CraftSupplies Mumbai"
                 value={newItem.supplier}
@@ -2402,7 +2267,7 @@ function InventoryAdminSection() {
       )}
 
       {/* Inventory Items Grid */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="cms-supplies grid gap-4">
         {filteredItems.map((item) => {
           const isLow = item.quantity <= item.minThreshold;
 
@@ -2428,7 +2293,7 @@ function InventoryAdminSection() {
                   )}
                   <div className="min-w-0">
                     <h4
-                      className="font-display font-bold text-foreground text-xs truncate"
+                      className="font-display font-bold text-foreground text-sm"
                       title={item.name}
                     >
                       {item.name}
@@ -2454,7 +2319,7 @@ function InventoryAdminSection() {
               </div>
 
               {/* Quantity Counter & Steppers */}
-              <div className="rounded-2xl bg-white/70 p-3 border border-white/80 flex items-center justify-between">
+              <div className="cms-stock rounded-2xl bg-white/70 p-3 border border-white/80 flex items-center justify-between">
                 <div>
                   <div className="flex items-baseline gap-1.5">
                     <span
@@ -2478,6 +2343,7 @@ function InventoryAdminSection() {
                     type="button"
                     onClick={() => adjustQuantity(item.id, -5)}
                     className="clay rounded-lg size-7 text-[11px] font-bold text-muted-foreground hover:bg-white flex items-center justify-center shadow-xs"
+                    aria-label={"Subtract 5 · " + item.name}
                     title="Subtract 5"
                   >
                     -5
@@ -2486,6 +2352,7 @@ function InventoryAdminSection() {
                     type="button"
                     onClick={() => adjustQuantity(item.id, -1)}
                     className="clay rounded-lg size-7 text-xs font-bold text-muted-foreground hover:bg-white flex items-center justify-center shadow-xs"
+                    aria-label={"Subtract 1 · " + item.name}
                     title="Subtract 1"
                   >
                     -1
@@ -2494,6 +2361,7 @@ function InventoryAdminSection() {
                     type="button"
                     onClick={() => adjustQuantity(item.id, 1)}
                     className="clay rounded-lg size-7 text-xs font-bold text-lilac-deep hover:bg-white flex items-center justify-center shadow-xs"
+                    aria-label={"Add 1 · " + item.name}
                     title="Add 1"
                   >
                     +1
@@ -2502,6 +2370,7 @@ function InventoryAdminSection() {
                     type="button"
                     onClick={() => adjustQuantity(item.id, 5)}
                     className="clay rounded-lg size-7 text-[11px] font-bold text-lilac-deep hover:bg-white flex items-center justify-center shadow-xs"
+                    aria-label={"Add 5 · " + item.name}
                     title="Add 5"
                   >
                     +5
@@ -2607,13 +2476,10 @@ function ReviewsAdminSection() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="liquid-glass rounded-3xl p-5 border border-white/60 flex flex-wrap items-center justify-between gap-4">
+      <div className="cms-title cms-secondary">
         <div>
-          <h2 className="font-display text-xl font-bold text-lilac-deep">Reviews</h2>
-          <p className="text-xs text-muted-foreground">
-            Manage customer unboxing stories, feedback, and star testimonials displayed on the
-            public Reviews page.
-          </p>
+          <h1>Reviews</h1>
+          <p>Manage the customer stories displayed in your shop.</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -2711,10 +2577,11 @@ function ReviewsAdminSection() {
 
           <div className="grid gap-4 sm:grid-cols-12">
             <div className="sm:col-span-4">
-              <label className="block font-bold text-foreground mb-1">
+              <label htmlFor="admin-field-17" className="block font-bold text-foreground mb-1">
                 Customer Handle / Name *
               </label>
               <input
+                id="admin-field-17"
                 type="text"
                 required
                 placeholder="e.g. @ananya_r or Ananya Sharma"
@@ -2725,8 +2592,11 @@ function ReviewsAdminSection() {
             </div>
 
             <div className="sm:col-span-4">
-              <label className="block font-bold text-foreground mb-1">Location / City</label>
+              <label htmlFor="admin-field-18" className="block font-bold text-foreground mb-1">
+                Location / City
+              </label>
               <input
+                id="admin-field-18"
                 type="text"
                 placeholder="e.g. Mumbai, Bengaluru, Delhi"
                 value={newReview.location}
@@ -2736,8 +2606,11 @@ function ReviewsAdminSection() {
             </div>
 
             <div className="sm:col-span-4">
-              <label className="block font-bold text-foreground mb-1">Product Purchased</label>
+              <label htmlFor="admin-field-19" className="block font-bold text-foreground mb-1">
+                Product Purchased
+              </label>
               <input
+                id="admin-field-19"
                 type="text"
                 placeholder="e.g. Custom Anime Doll, Pastel Bouquet"
                 value={newReview.item}
@@ -2747,8 +2620,11 @@ function ReviewsAdminSection() {
             </div>
 
             <div className="sm:col-span-4">
-              <label className="block font-bold text-foreground mb-1">Category</label>
+              <label htmlFor="admin-field-20" className="block font-bold text-foreground mb-1">
+                Category
+              </label>
               <select
+                id="admin-field-20"
                 value={newReview.category}
                 onChange={(e) =>
                   setNewReview({
@@ -2790,8 +2666,11 @@ function ReviewsAdminSection() {
             </div>
 
             <div className="sm:col-span-4">
-              <label className="block font-bold text-foreground mb-1">Badge Tag</label>
+              <label htmlFor="admin-field-21" className="block font-bold text-foreground mb-1">
+                Badge Tag
+              </label>
               <input
+                id="admin-field-21"
                 type="text"
                 value={newReview.tag}
                 onChange={(e) => setNewReview({ ...newReview, tag: e.target.value })}
@@ -2800,10 +2679,11 @@ function ReviewsAdminSection() {
             </div>
 
             <div className="sm:col-span-12">
-              <label className="block font-bold text-foreground mb-1">
+              <label htmlFor="admin-field-22" className="block font-bold text-foreground mb-1">
                 Review Experience &amp; Feedback *
               </label>
               <textarea
+                id="admin-field-22"
                 rows={3}
                 required
                 placeholder="Share what the customer loved about the custom stitching, packaging, or recipient's reaction..."
@@ -2970,13 +2850,10 @@ function CouponsAdminSection() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="liquid-glass rounded-3xl p-5 border border-white/60 flex flex-wrap items-center justify-between gap-4">
+      <div className="cms-title cms-secondary">
         <div>
-          <h2 className="font-display text-xl font-bold text-lilac-deep">Coupons</h2>
-          <p className="text-xs text-muted-foreground">
-            Create discount codes, set percentage or flat rupee discounts, and define minimum order
-            values for online checkout.
-          </p>
+          <h1>Coupons</h1>
+          <p>Create and manage checkout discounts.</p>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -3015,8 +2892,11 @@ function CouponsAdminSection() {
 
           <div className="grid gap-4 sm:grid-cols-12">
             <div className="sm:col-span-4">
-              <label className="block font-bold text-foreground mb-1">Coupon Code *</label>
+              <label htmlFor="admin-field-23" className="block font-bold text-foreground mb-1">
+                Coupon Code *
+              </label>
               <input
+                id="admin-field-23"
                 type="text"
                 required
                 placeholder="e.g. ROYAL15"
@@ -3027,8 +2907,11 @@ function CouponsAdminSection() {
             </div>
 
             <div className="sm:col-span-4">
-              <label className="block font-bold text-foreground mb-1">Discount Type</label>
+              <label htmlFor="admin-field-24" className="block font-bold text-foreground mb-1">
+                Discount Type
+              </label>
               <select
+                id="admin-field-24"
                 value={discountType}
                 onChange={(e) => setDiscountType(e.target.value as Coupon["discountType"])}
                 className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 font-bold text-lilac-deep outline-none focus:border-lilac-deep"
@@ -3039,10 +2922,11 @@ function CouponsAdminSection() {
             </div>
 
             <div className="sm:col-span-4">
-              <label className="block font-bold text-foreground mb-1">
+              <label htmlFor="admin-field-25" className="block font-bold text-foreground mb-1">
                 Discount Value {discountType === "percentage" ? "(%)" : "(₹)"} *
               </label>
               <input
+                id="admin-field-25"
                 type="number"
                 required
                 min={1}
@@ -3054,8 +2938,11 @@ function CouponsAdminSection() {
             </div>
 
             <div className="sm:col-span-4">
-              <label className="block font-bold text-foreground mb-1">Minimum Cart Value (₹)</label>
+              <label htmlFor="admin-field-26" className="block font-bold text-foreground mb-1">
+                Minimum Cart Value (₹)
+              </label>
               <input
+                id="admin-field-26"
                 type="number"
                 min={0}
                 value={minOrderValue}
@@ -3065,10 +2952,11 @@ function CouponsAdminSection() {
             </div>
 
             <div className="sm:col-span-8">
-              <label className="block font-bold text-foreground mb-1">
+              <label htmlFor="admin-field-27" className="block font-bold text-foreground mb-1">
                 Description shown to customer
               </label>
               <input
+                id="admin-field-27"
                 type="text"
                 placeholder="e.g. 15% off bespoke bouquets on orders above ₹1,499"
                 value={description}
@@ -3178,7 +3066,7 @@ function CouponsAdminSection() {
 }
 
 /* ─────────────────────────────────────────────────────────────
-   CUSTOMERS & PATRONS CRM COMPONENT
+   CUSTOMERS & CUSTOMERS CRM COMPONENT
    ───────────────────────────────────────────────────────────── */
 function CustomersAdminSection({ orders }: { orders: DbOrder[] }) {
   const [search, setSearch] = useState("");
@@ -3196,7 +3084,7 @@ function CustomersAdminSection({ orders }: { orders: DbOrder[] }) {
         pincode: string;
         recentItems: string[];
       }
-    > = {};
+    > = Object.create(null);
 
     orders.forEach((ord) => {
       const cleanPhone = ord.phone ? ord.phone.replace(/[^\d]/g, "") : "";
@@ -3216,7 +3104,7 @@ function CustomersAdminSection({ orders }: { orders: DbOrder[] }) {
       }
 
       patronMap[key]!.totalOrders += 1;
-      patronMap[key]!.totalSpent += ord.amount_total || 0;
+      if (ord.payment_status === "paid") patronMap[key]!.totalSpent += ord.amount_total || 0;
 
       if (new Date(ord.created_at) > new Date(patronMap[key]!.lastOrderDate)) {
         patronMap[key]!.lastOrderDate = ord.created_at;
@@ -3235,39 +3123,36 @@ function CustomersAdminSection({ orders }: { orders: DbOrder[] }) {
     return Object.values(patronMap).sort((a, b) => b.totalSpent - a.totalSpent);
   }, [orders]);
 
-  const filteredPatrons = useMemo(() => {
+  const filteredCustomers = useMemo(() => {
     if (!search) return patrons;
     const s = search.toLowerCase();
     return patrons.filter(
       (p) =>
         p.name.toLowerCase().includes(s) ||
-        p.phone.includes(s) ||
-        p.address.toLowerCase().includes(s) ||
-        p.pincode.includes(s),
+        p.phone?.includes(s) ||
+        p.address?.toLowerCase().includes(s) ||
+        p.pincode?.includes(s),
     );
   }, [patrons, search]);
 
-  const repeatPatrons = patrons.filter((p) => p.totalOrders > 1);
+  const repeatCustomers = patrons.filter((p) => p.totalOrders > 1);
   const totalLTV = patrons.reduce((acc, curr) => acc + curr.totalSpent, 0);
   const avgLTV = patrons.length > 0 ? Math.round(totalLTV / patrons.length) : 0;
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="liquid-glass rounded-3xl p-5 border border-white/60 flex flex-wrap items-center justify-between gap-4">
+      <div className="cms-title cms-secondary">
         <div>
-          <h2 className="font-display text-xl font-bold text-lilac-deep">Customers</h2>
-          <p className="text-xs text-muted-foreground">
-            Customer profiles aggregated across all workshop orders, with lifetime value and direct
-            contact options.
-          </p>
+          <h1>Customers</h1>
+          <p>Browse customer details and paid order totals.</p>
         </div>
 
         <div className="relative">
           <Search className="absolute left-3 top-2.5 size-3.5 text-muted-foreground" />
           <input
             type="text"
-            placeholder="Search patron by name, phone, city..."
+            placeholder="Search by name, phone or city"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="rounded-xl border border-white/80 bg-white/80 pl-9 pr-3 py-1.5 text-xs outline-none focus:border-lilac-deep"
@@ -3280,16 +3165,16 @@ function CustomersAdminSection({ orders }: { orders: DbOrder[] }) {
         <div className="liquid-glass rounded-2xl p-4 border border-white/60 text-center">
           <span className="font-display text-2xl font-black text-lilac-deep">{patrons.length}</span>
           <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mt-0.5">
-            Unique Patrons
+            Customers
           </p>
         </div>
         <div className="liquid-glass rounded-2xl p-4 border border-white/60 text-center">
           <span className="font-display text-2xl font-black text-purple-600">
-            {repeatPatrons.length}
+            {repeatCustomers.length}
           </span>
           <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mt-0.5">
-            Repeat Patrons (
-            {patrons.length > 0 ? Math.round((repeatPatrons.length / patrons.length) * 100) : 0}%)
+            Returning (
+            {patrons.length > 0 ? Math.round((repeatCustomers.length / patrons.length) * 100) : 0}%)
           </p>
         </div>
         <div className="liquid-glass rounded-2xl p-4 border border-white/60 text-center">
@@ -3307,19 +3192,19 @@ function CustomersAdminSection({ orders }: { orders: DbOrder[] }) {
               : "₹0"}
           </span>
           <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mt-0.5">
-            Top Patron Spend
+            Top Customer Spend
           </p>
         </div>
       </div>
 
-      {/* Patron Directory Cards */}
-      {filteredPatrons.length === 0 ? (
+      {/* Customer Directory Cards */}
+      {filteredCustomers.length === 0 ? (
         <div className="liquid-glass rounded-3xl p-8 text-center text-xs text-muted-foreground">
           No customer records match your search query.
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredPatrons.map((patron, i) => {
+          {filteredCustomers.map((patron, i) => {
             let phoneClean = patron.phone.replace(/[^\d]/g, "");
             if (phoneClean.length === 10) phoneClean = `91${phoneClean}`;
 
@@ -3342,7 +3227,7 @@ function CustomersAdminSection({ orders }: { orders: DbOrder[] }) {
 
                     {patron.totalOrders > 1 && (
                       <span className="bg-purple-100 text-purple-800 text-[10px] font-black px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                        <Crown className="size-2.5 text-purple-700" /> VIP Patron
+                        <Crown className="size-2.5 text-purple-700" /> VIP Customer
                       </span>
                     )}
                   </div>
@@ -3390,7 +3275,7 @@ function CustomersAdminSection({ orders }: { orders: DbOrder[] }) {
                     className="clay rounded-full px-3 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 inline-flex items-center gap-1 shadow-sm"
                     title={`Call patron ${patron.name}`}
                   >
-                    <Phone className="size-3" /> Call Patron
+                    <Phone className="size-3" /> Call Customer
                   </a>
                 </div>
               </div>
@@ -3422,20 +3307,19 @@ function StoreSettingsAdminSection() {
 
   return (
     <div className="liquid-glass rounded-3xl p-6 border border-white/60 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-white/50">
+      <div className="cms-title cms-secondary">
         <div>
-          <h2 className="font-display text-xl font-bold text-lilac-deep">
-            Store &amp; announcement
-          </h2>
+          <h1>Store &amp; banner</h1>
           <p className="text-xs text-muted-foreground">
-            Manage the global website announcement banner, store order acceptance, and customer
-            service details live.
+            Preview your announcement and manage order availability.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <button
-            onClick={resetSettings}
+            onClick={() => {
+              if (window.confirm("Restore the default settings and announcement?")) resetSettings();
+            }}
             className="clay rounded-full px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-foreground"
           >
             Reset Defaults
@@ -3444,7 +3328,7 @@ function StoreSettingsAdminSection() {
             onClick={handleSave}
             className="clay-primary liquid-btn rounded-full px-5 py-2 text-xs font-bold shadow-md inline-flex items-center gap-1.5"
           >
-            <Save className="size-3.5" /> Save Banner &amp; Settings
+            <Save className="size-3.5" /> Save changes
           </button>
         </div>
       </div>
@@ -3452,15 +3336,14 @@ function StoreSettingsAdminSection() {
       {savedMsg && (
         <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800 font-semibold flex items-center gap-2">
           <CheckCircle2 className="size-4 text-emerald-600" />
-          Store settings updated live! Customers immediately see the updated announcement banner
-          across the site.
+          Settings saved in this browser. Check the storefront to confirm the update.
         </div>
       )}
 
       {/* Live Announcement Banner Preview */}
       <div className="space-y-2">
         <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider">
-          Live Top Announcement Banner Preview
+          Announcement preview
         </label>
         <div className="relative overflow-hidden bg-lilac-deep text-white rounded-2xl p-3 text-center text-xs shadow-md">
           <div className="flex flex-wrap items-center justify-center gap-2">
@@ -3495,8 +3378,11 @@ function StoreSettingsAdminSection() {
 
         {/* Announcement Badge */}
         <div className="sm:col-span-4">
-          <label className="block font-bold text-foreground mb-1">Badge Text</label>
+          <label htmlFor="admin-field-28" className="block font-bold text-foreground mb-1">
+            Badge Text
+          </label>
           <input
+            id="admin-field-28"
             type="text"
             placeholder="e.g. Limited slots"
             value={draft.announcementBadge}
@@ -3507,8 +3393,11 @@ function StoreSettingsAdminSection() {
 
         {/* Link URL */}
         <div className="sm:col-span-6">
-          <label className="block font-bold text-foreground mb-1">Link Destination</label>
+          <label htmlFor="admin-field-29" className="block font-bold text-foreground mb-1">
+            Link Destination
+          </label>
           <input
+            id="admin-field-29"
             type="text"
             placeholder="e.g. /how-to-order or /dolls"
             value={draft.announcementLink}
@@ -3519,8 +3408,11 @@ function StoreSettingsAdminSection() {
 
         {/* Link Label */}
         <div className="sm:col-span-6">
-          <label className="block font-bold text-foreground mb-1">Link Action Label</label>
+          <label htmlFor="admin-field-30" className="block font-bold text-foreground mb-1">
+            Link Action Label
+          </label>
           <input
+            id="admin-field-30"
             type="text"
             placeholder="e.g. How to order →"
             value={draft.announcementLinkLabel}
@@ -3532,10 +3424,9 @@ function StoreSettingsAdminSection() {
         {/* Store Order Acceptance Toggle */}
         <div className="sm:col-span-12 rounded-2xl bg-white/60 p-4 border border-white/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <h4 className="font-bold text-foreground text-sm">Store Checkout Acceptance Status</h4>
+            <h4 className="font-bold text-foreground text-sm">Accept new orders</h4>
             <p className="text-muted-foreground text-xs mt-0.5">
-              Toggle whether the website is currently accepting new orders or in temporary holiday
-              craft pause.
+              Pause checkout when you need a break from new orders.
             </p>
           </div>
           <button
@@ -3550,12 +3441,12 @@ function StoreSettingsAdminSection() {
             {draft.isStoreOpen ? (
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2 rounded-full bg-emerald-200 animate-pulse inline-block" />
-                <span>Orders OPEN</span>
+                <span>Orders open</span>
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2 rounded-full bg-rose-200 inline-block" />
-                <span>Orders PAUSED / CLOSED</span>
+                <span>Orders paused</span>
               </span>
             )}
           </button>
@@ -3563,10 +3454,11 @@ function StoreSettingsAdminSection() {
 
         {/* Free Shipping Threshold */}
         <div className="sm:col-span-6">
-          <label className="block font-bold text-foreground mb-1">
+          <label htmlFor="admin-field-31" className="block font-bold text-foreground mb-1">
             Free Delivery Threshold (₹)
           </label>
           <input
+            id="admin-field-31"
             type="number"
             value={draft.freeShippingThreshold}
             onChange={(e) =>
@@ -3578,10 +3470,11 @@ function StoreSettingsAdminSection() {
 
         {/* Customer Support Number */}
         <div className="sm:col-span-6">
-          <label className="block font-bold text-foreground mb-1">
-            Customer Concierge Support Number
+          <label htmlFor="admin-field-32" className="block font-bold text-foreground mb-1">
+            Customer support number
           </label>
           <input
+            id="admin-field-32"
             type="text"
             placeholder="e.g. 919876543210"
             value={draft.supportPhone}
@@ -3597,72 +3490,85 @@ function StoreSettingsAdminSection() {
 /* ─────────────────────────────────────────────────────────────
    SETTINGS COMPONENT
    ───────────────────────────────────────────────────────────── */
-function SettingsAdminSection({ userEmail }: { userEmail?: string | null }) {
+function SettingsAdminSection({
+  userEmail,
+  checking,
+  orderError,
+  catalogError,
+  retry,
+}: {
+  userEmail: string | null;
+  checking: boolean;
+  orderError: boolean;
+  catalogError: boolean;
+  retry: () => void;
+}) {
   return (
-    <div className="liquid-glass rounded-3xl p-6 border border-white/60 space-y-6">
-      <div>
-        <h2 className="font-display text-xl font-bold text-lilac-deep">
-          Admin Settings &amp; Security
-        </h2>
-        <p className="text-xs text-muted-foreground">
-          Configuration, access control, and diagnostic indicators for the Inventive Queen realm.
-        </p>
-      </div>
-
-      <div className="rounded-2xl bg-white/60 p-4 border border-white/70 space-y-3 text-xs">
-        <h3 className="font-bold text-foreground flex items-center gap-2">
-          <ShieldCheck className="size-4 text-lilac-deep" />
-          <span>Royal Admin Permissions</span>
-        </h3>
-        <p className="text-muted-foreground leading-relaxed">
-          Admin authorization is managed in the Supabase table{" "}
-          <code className="font-mono bg-white px-1.5 py-0.5 rounded text-lilac-deep border border-slate-200">
-            admin_users
-          </code>
-          . User IDs registered in this table gain access to this executive CMS portal.
-        </p>
-        <p className="text-muted-foreground">
-          Currently signed in as: <strong className="text-foreground">{userEmail}</strong>
-        </p>
-      </div>
-
-      <div className="rounded-2xl bg-white/60 p-4 border border-white/70 space-y-2 text-xs">
-        <h3 className="font-bold text-foreground flex items-center gap-2">
-          <IndianRupee className="size-4 text-emerald-600" />
-          Razorpay Gateway Status
-        </h3>
-        <p className="text-muted-foreground leading-relaxed">
-          Customer checkout uses the official Razorpay Checkout SDK with real-time payment capture
-          and order tracking.
-        </p>
-        <div className="pt-2 flex items-center gap-2">
-          <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span className="font-mono text-[11px] text-emerald-700 font-bold">
-            Razorpay Integration Active &amp; Verified
-          </span>
+    <div>
+      <div className="cms-title">
+        <div>
+          <h1>Settings</h1>
+          <p>Account access and store connections</p>
         </div>
+        <button className="cms-button" disabled={checking} onClick={retry}>
+          <RefreshCw size={16} />
+          {checking ? "Checking…" : "Check connections"}
+        </button>
       </div>
-
-      <div className="rounded-2xl bg-white/60 p-4 border border-white/70 space-y-2 text-xs">
-        <h3 className="font-bold text-foreground flex items-center gap-2">
-          <Package className="size-4 text-purple-600" />
-          Supabase Database &amp; Storage Status
-        </h3>
-        <p className="text-muted-foreground leading-relaxed">
-          {isSupabaseConfigured
-            ? "Supabase is actively connected. Real-time orders, customer addresses, and product catalog sync seamlessly."
-            : "Running in local storage fallback mode. Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY for live cloud persistence."}
-        </p>
-        <div className="pt-2 flex items-center gap-2">
-          <span
-            className={`size-2 rounded-full ${
-              isSupabaseConfigured ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
-            }`}
-          />
-          <span className="font-mono text-[11px] text-foreground font-bold">
-            {isSupabaseConfigured ? "Cloud Database Connected" : "Local Storage Mode"}
-          </span>
-        </div>
+      <div className="cms-connections">
+        <section className="cms-panel">
+          <ShieldCheck />
+          <h2>Administrator</h2>
+          <strong>{userEmail}</strong>
+          <p>
+            This account has access to the store dashboard. Review staff permissions with your
+            Supabase administrator.
+          </p>
+          <Link to="/profile" className="cms-button">
+            My profile <ArrowRight size={14} />
+          </Link>
+        </section>
+        <section className="cms-panel">
+          <Package />
+          <h2>Store data</h2>
+          <p>Connection status reflects the most recent requests for orders and products.</p>
+          <div aria-live="polite">
+            {[
+              ["Orders", orderError],
+              ["Product catalogue", catalogError],
+            ].map(([label, failed]) => {
+              const available = isSupabaseConfigured && !failed;
+              return (
+                <div key={String(label)} className="cms-connection-row">
+                  <strong>{label}</strong>
+                  <span
+                    className={
+                      "cms-status " + (checking ? "" : available ? "delivered" : "pending")
+                    }
+                  >
+                    {checking ? "Checking" : available ? "Available" : "Unavailable"}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+        <section className="cms-panel">
+          <IndianRupee />
+          <h2>Razorpay</h2>
+          <p>
+            Check transactions, refunds and payment provider settings in Razorpay. This panel does
+            not test live charges.
+          </p>
+          <a
+            className="cms-button"
+            href="https://dashboard.razorpay.com/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open Razorpay <ExternalLink size={15} />
+          </a>
+        </section>
       </div>
     </div>
   );

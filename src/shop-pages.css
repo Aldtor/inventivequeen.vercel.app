@@ -271,31 +271,6 @@
 .workshop main :is(.flex, .grid) > :is(div, span, form, label) {
   min-width: 0;
 }
-.workshop .liquid-glass {
-  background: white;
-  border-color: #eee9f2;
-  box-shadow: 0 2px 8px #3a204609;
-  backdrop-filter: none;
-  border-radius: 18px;
-}
-.workshop :is(button, a) {
-  min-height: 36px;
-}
-.workshop button:has(> svg:only-child) {
-  min-width: 36px;
-}
-.workshop header .clay {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.workshop main h2 {
-  letter-spacing: -0.035em;
-  color: var(--plum);
-}
-.workshop input + svg {
-  pointer-events: none;
-}
 @media (max-width: 1023px) {
   .account-home .filter-row {
     display: flex;
@@ -310,32 +285,10 @@
     max-width: 32rem;
     margin-inline: auto;
   }
-  .workshop main .flex:has(> button) {
-    flex-wrap: wrap;
-  }
-  .workshop main :is(button, a) {
-    min-height: 42px;
-  }
-  .workshop header {
-    gap: 8px;
-  }
 }
 @media (max-width: 639px) {
-  .workshop main :is(.p-6, .p-5),
   .account-home :is(.p-6, .p-8) {
     padding: 16px;
-  }
-  .workshop main :is(.text-xs, .text-sm) {
-    line-height: 1.5;
-  }
-  .workshop main form {
-    min-width: 0;
-  }
-  .workshop main .grid {
-    column-gap: 10px;
-  }
-  .workshop main :is(h2, h3) {
-    text-wrap: balance;
   }
   .account-home .filter-row {
     display: grid;
@@ -345,12 +298,6 @@
     font-size: 14px;
     padding-inline: 14px;
     min-height: 44px;
-  }
-}
-@media (max-height: 500px) {
-  .workshop > label,
-  .workshop header {
-    position: static;
   }
 }
 [data-page="orders"] main button {

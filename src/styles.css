@@ -3,6 +3,7 @@
 @import "tw-animate-css";
 @import "./storefront.css";
 @import "./shop-pages.css";
+@import "./cms.css";
 
 @custom-variant dark (&:is(.dark *));
 

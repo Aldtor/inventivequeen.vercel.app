@@ -1,129 +1,295 @@
-import {
-  Boxes,
-  Crown,
-  ExternalLink,
-  LayoutDashboard,
-  Megaphone,
-  Package,
-  Settings,
-  ShoppingBag,
-  Star,
-  Tag,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import logo from "@/assets/logo.png";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  ArrowUpRight,
+  ChevronRight,
+  Command as CommandIcon,
+  ExternalLink,
+  HelpCircle,
+  LogOut,
+  Menu,
+  Package,
+  RefreshCw,
+  Search,
+  ShoppingBag,
+} from "lucide-react";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Brand } from "@/components/site/SiteLayout";
+import { useAuth } from "@/lib/auth";
+import { useProducts } from "@/lib/cms-products";
+import type { DbOrder } from "@/lib/supabase";
+import queenie from "@/assets/queenie.webp";
 
-export type AdminTab =
-  | "overview"
-  | "orders"
-  | "products"
-  | "inventory"
-  | "reviews"
-  | "coupons"
-  | "customers"
-  | "store"
-  | "settings";
+import { sections, type AdminTab, type OpenSection } from "./sections";
 
-interface AdminSidebarProps {
+interface ShellProps {
   activeTab: AdminTab;
-  onSelectTab: (tab: AdminTab) => void;
+  onSelectTab: OpenSection;
+  orders: DbOrder[];
+  loading: boolean;
+  refresh: () => void;
+  children: ReactNode;
 }
 
-const NAV_ITEMS: { id: AdminTab; title: string; icon: LucideIcon }[] = [
-  { id: "overview", title: "Overview", icon: LayoutDashboard },
-  { id: "orders", title: "Orders", icon: ShoppingBag },
-  { id: "products", title: "Products", icon: Package },
-  { id: "inventory", title: "Yarn & Supplies", icon: Boxes },
-  { id: "reviews", title: "Reviews", icon: Star },
-  { id: "coupons", title: "Coupons", icon: Tag },
-  { id: "customers", title: "Customers", icon: Users },
-  { id: "store", title: "Store & Banner", icon: Megaphone },
-  { id: "settings", title: "Settings", icon: Settings },
-];
-
-export function AdminSidebar({ activeTab, onSelectTab }: AdminSidebarProps) {
-  return (
-    <>
-      <label className="sticky top-0 z-40 flex items-center gap-3 border-b bg-white/95 p-3 text-sm font-bold backdrop-blur-md lg:hidden">
-        Dashboard
-        <select
-          className="min-h-11 min-w-0 flex-1 rounded-xl border bg-white px-3 py-2 text-base"
-          value={activeTab}
-          onChange={(e) => onSelectTab(e.target.value as AdminTab)}
-        >
-          {NAV_ITEMS.map((item) => (
-            <option key={item.id} value={item.id}>
+export function AdminShell({
+  activeTab,
+  onSelectTab,
+  orders,
+  loading,
+  refresh,
+  children,
+}: ShellProps) {
+  const { user, profile, signOut } = useAuth();
+  const { adminProducts } = useProducts();
+  const [panel, setPanel] = useState<"menu" | "search" | "guide" | null>(null);
+  const [query, setQuery] = useState("");
+  const current = sections.find((s) => s.id === activeTab) ?? sections[0];
+  const openCount = orders.filter((o) =>
+    ["pending", "confirmed", "crafting"].includes(o.status),
+  ).length;
+  function go(tab: AdminTab, id?: string) {
+    setPanel(null);
+    onSelectTab(tab, id);
+  }
+  function search() {
+    setQuery("");
+    setPanel("search");
+  }
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        search();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const name = profile?.full_name || user?.email?.split("@")[0] || "Admin";
+  const matches = (text: string) => text.toLowerCase().includes(query.trim().toLowerCase());
+  const nav = (
+    <div className="cms-navigation">
+      <Brand />
+      <nav aria-label="Administration">
+        {sections.map((item) => (
+          <div key={item.id}>
+            {"group" in item && <p className="cms-label">{item.group}</p>}
+            <button
+              aria-current={activeTab === item.id ? "page" : undefined}
+              onClick={() => go(item.id)}
+            >
+              <item.icon size={18} />
               {item.title}
-            </option>
-          ))}
-        </select>
-      </label>
-      <aside className="sticky top-0 hidden h-dvh w-56 overflow-y-auto border-r bg-white p-4 lg:flex flex-col justify-between flex-shrink-0">
-        <div className="space-y-6">
-          {/* Brand header */}
-          <div className="flex items-center gap-3 px-2 pb-4 border-b border-white/50">
-            <div className="relative">
-              <img
-                src={logo}
-                alt="Inventive Queen logo"
-                className="size-10 rounded-full object-cover shadow-sm ring-2 ring-lilac-deep/20"
-              />
-              <span className="absolute -bottom-1 -right-1 flex size-4 items-center justify-center rounded-full bg-amber-200 text-amber-900 shadow-xs border border-white">
-                <Crown className="size-2.5" />
-              </span>
-            </div>
-            <div>
-              <h2 className="font-display text-sm font-extrabold text-lilac-deep leading-tight">
-                Inventive Queen
-              </h2>
-              <p className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
-                Shop manager
-              </p>
-            </div>
+              {item.id === "orders" && openCount > 0 && (
+                <span className="cms-count" aria-label={openCount + " open orders"}>
+                  {openCount}
+                </span>
+              )}
+            </button>
           </div>
-
-          {/* Menu */}
-          <div>
-            <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">
-              Management
-            </p>
-            <nav className="space-y-1">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    aria-current={isActive ? "page" : undefined}
-                    onClick={() => onSelectTab(item.id)}
-                    className={`w-full min-h-11 flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
-                      isActive
-                        ? "bg-secondary text-lilac-deep"
-                        : "text-muted-foreground hover:bg-slate-100 hover:text-lilac-deep"
-                    }`}
-                  >
-                    <Icon className="size-4 flex-shrink-0" />
-                    <span>{item.title}</span>
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-        </div>
-
-        {/* Bottom Storefront Link */}
-        <div className="pt-4 border-t border-white/50">
-          <Link
-            to="/"
-            className="flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-muted-foreground hover:text-lilac-deep hover:bg-slate-100 rounded-xl transition-all"
-          >
-            <ExternalLink className="size-4" />
-            <span>View Live Storefront</span>
+        ))}
+      </nav>
+      <div className="cms-nav-end">
+        <button className="cms-help" onClick={() => setPanel("guide")}>
+          <img src={queenie} alt="" />
+          <span>
+            Queenie’s guide<small>Shop admin tips</small>
+          </span>
+          <HelpCircle size={17} />
+        </button>
+        <div className="cms-person">
+          <span className="cms-monogram">{name[0]?.toUpperCase()}</span>
+          <Link to="/profile">
+            <strong>{name}</strong>
+            <small>Administrator</small>
           </Link>
+          <button
+            className="cms-icon"
+            aria-label="Sign out"
+            title="Sign out"
+            onClick={() => void signOut()}
+          >
+            <LogOut size={17} />
+          </button>
         </div>
-      </aside>
-    </>
+      </div>
+    </div>
+  );
+  return (
+    <div className="workshop" data-section={activeTab}>
+      <a href="#dashboard-content" className="skip-link">
+        Skip to content
+      </a>
+      <aside className="cms-sidebar">{nav}</aside>
+      <Sheet
+        open={panel === "menu"}
+        onOpenChange={(v) => {
+          if (!v) setPanel(null);
+        }}
+      >
+        <SheetContent side="left" className="cms-drawer">
+          <SheetTitle className="sr-only">Store navigation</SheetTitle>
+          <SheetDescription className="sr-only">
+            Choose a section to manage your shop.
+          </SheetDescription>
+          {nav}
+        </SheetContent>
+      </Sheet>
+      <div className="cms-shell">
+        <header className="cms-bar">
+          <button
+            className="cms-icon cms-menu"
+            aria-label="Open navigation"
+            onClick={() => setPanel("menu")}
+          >
+            <Menu size={20} />
+          </button>
+          <div className="cms-path">
+            <span>Admin</span>
+            <ChevronRight size={14} />
+            <strong>{current.title}</strong>
+          </div>
+          <button className="cms-finder" onClick={search} aria-label="Search admin">
+            <Search size={17} />
+            <span>Search admin</span>
+            <kbd>
+              <CommandIcon size={12} /> K
+            </kbd>
+          </button>
+          <button
+            className="cms-icon"
+            aria-label="Refresh orders"
+            title="Refresh orders"
+            onClick={refresh}
+            disabled={loading}
+          >
+            <RefreshCw size={17} className={loading ? "animate-spin" : ""} />
+          </button>
+          <Link className="cms-button cms-visit" to="/" aria-label="View shop">
+            <span>View shop</span>
+            <ExternalLink size={16} />
+          </Link>
+        </header>
+        <main id="dashboard-content" tabIndex={-1}>
+          {children}
+        </main>
+      </div>
+      <Dialog
+        open={panel === "search"}
+        onOpenChange={(v) => {
+          if (!v) setPanel(null);
+        }}
+      >
+        <DialogContent className="shop-dialog cms-search-dialog">
+          <DialogTitle className="sr-only">Search admin</DialogTitle>
+          <DialogDescription className="sr-only">
+            Find a section, an order or a product.
+          </DialogDescription>
+          <Command shouldFilter={false} loop>
+            <CommandInput
+              value={query}
+              onValueChange={setQuery}
+              placeholder="Search sections, orders, products…"
+              aria-label="Find in admin"
+            />
+            <CommandList>
+              <CommandEmpty>No matches. Try a name or an ID.</CommandEmpty>
+              <CommandGroup heading="Sections">
+                {sections
+                  .filter((s) => matches(s.title))
+                  .map((s) => (
+                    <CommandItem key={s.id} value={s.id} onSelect={() => go(s.id)}>
+                      <s.icon />
+                      {s.title}
+                    </CommandItem>
+                  ))}
+              </CommandGroup>
+              {query.trim() && (
+                <>
+                  <CommandGroup heading="Orders">
+                    {orders
+                      .filter((o) => matches(o.order_number + " " + o.customer_name))
+                      .slice(0, 6)
+                      .map((o) => (
+                        <CommandItem
+                          key={o.id}
+                          value={"order" + o.id}
+                          onSelect={() => go("orders", o.id)}
+                        >
+                          <ShoppingBag />
+                          {o.order_number} · {o.customer_name}
+                        </CommandItem>
+                      ))}
+                  </CommandGroup>
+                  <CommandGroup heading="Products">
+                    {adminProducts
+                      .filter((p) => matches(p.name + " " + p.id))
+                      .slice(0, 6)
+                      .map((p) => (
+                        <CommandItem
+                          key={p.id}
+                          value={"product" + p.id}
+                          onSelect={() => go("products", p.id)}
+                        >
+                          <Package />
+                          {p.name} · {p.id}
+                        </CommandItem>
+                      ))}
+                  </CommandGroup>
+                </>
+              )}
+            </CommandList>
+          </Command>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={panel === "guide"}
+        onOpenChange={(v) => {
+          if (!v) setPanel(null);
+        }}
+      >
+        <DialogContent className="shop-dialog cms-guide">
+          <DialogTitle>Queenie’s guide</DialogTitle>
+          <DialogDescription>Choose a task to jump to the right section.</DialogDescription>
+          {(
+            [
+              [
+                "orders",
+                "Prepare an order",
+                "Open an order to print a packing slip or save tracking details.",
+              ],
+              [
+                "products",
+                "Edit the catalogue",
+                "Select a product to change its photos, price or shop visibility.",
+              ],
+              [
+                "inventory",
+                "Check supplies",
+                "Adjust quantities and review items below their stock threshold.",
+              ],
+              ["store", "Update the storefront", "Preview a new announcement before saving it."],
+            ] as const
+          ).map(([tab, title, desc]) => (
+            <button key={tab} onClick={() => go(tab)}>
+              <span>
+                <strong>{title}</strong>
+                <small>{desc}</small>
+              </span>
+              <ArrowUpRight size={18} />
+            </button>
+          ))}
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }

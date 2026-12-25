@@ -68,7 +68,7 @@ function AnnouncementBar() {
   );
 }
 
-function Brand() {
+export function Brand() {
   return (
     <Link to="/" className="brand">
       <svg
