@@ -58,7 +58,7 @@ function DollsPage() {
         description="These are sample designs — all are customizable. Highly detailed dolls may need a small extra fee, just message me."
       />
       {loading || error ? (
-        <CatalogStatus />
+        <CatalogStatus types={["doll"]} />
       ) : displayDolls.length > 0 ? (
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-16 sm:grid-cols-2 lg:grid-cols-3">
           {displayDolls.map((doll) => (

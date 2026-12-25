@@ -13,7 +13,7 @@ import { useProducts } from "@/lib/cms-products";
 import { getProductPricing } from "@/lib/product-display";
 import { parsePrice } from "@/lib/cart";
 import type { ProductType } from "@/lib/products";
-import { collections, INSTAGRAM_URL } from "@/lib/collections";
+import { collections, INSTAGRAM_URL, examples, type DesignExample } from "@/lib/collections";
 import queenie from "@/assets/queenie.webp";
 import logo from "@/assets/logo.png";
 
@@ -48,6 +48,19 @@ function Results({ close }: { close: () => void }) {
   const [category, setCategory] = useState<keyof typeof filters>("all");
   const [sort, setSort] = useState("featured");
   const words = query.trim().toLowerCase().split(/\s+/);
+  const showExamples = !products.length && (loading || Boolean(error));
+  const ideas = showExamples
+    ? examples.filter(
+        (example) =>
+          (category === "all" || category === example.type) &&
+          words.every((word) =>
+            [example.name, example.type, filters[example.type]]
+              .join(" ")
+              .toLowerCase()
+              .includes(word),
+          ),
+      )
+    : [];
   const matches = products.filter((p) => {
     if (category !== "all" && p.type !== category) return false;
     const text = [p.name, p.tagline, p.description, p.size, p.type, filters[p.type]]
@@ -82,23 +95,50 @@ function Results({ close }: { close: () => void }) {
         ))}
       </div>
       <div className="flex items-center justify-between text-sm">
-        <span role="status">
-          {loading
-            ? "Loading collection…"
-            : matches.length + " " + (matches.length === 1 ? "design" : "designs")}
-        </span>
-        <select
-          aria-label="Sort products"
-          value={sort}
-          onChange={(e) => setSort(e.target.value)}
-          className="py-2 font-semibold"
-        >
-          <option value="featured">Featured</option>
-          <option value="low">Price, low to high</option>
-          <option value="high">Price, high to low</option>
-        </select>
+        {showExamples ? (
+          <>
+            <span role="status">
+              {loading ? "Checking prices…" : "Prices unavailable"} · Design examples
+            </span>
+            {!loading && (
+              <button className="underline" onClick={() => void refreshProducts()}>
+                Try again
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <span role="status">
+              {loading
+                ? "Loading collection…"
+                : matches.length + " " + (matches.length === 1 ? "design" : "designs")}
+            </span>
+            <select
+              aria-label="Sort products"
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+              className="py-2 font-semibold"
+            >
+              <option value="featured">Featured</option>
+              <option value="low">Price, low to high</option>
+              <option value="high">Price, high to low</option>
+            </select>
+          </>
+        )}
       </div>
       <div className="shop-results">
+        {ideas.map((idea) => (
+          <QueenieGuide key={idea.name} example={idea}>
+            <button className="w-full text-left">
+              <img src={idea.image} width={64} height={64} loading="lazy" alt="" />
+              <div className="min-w-0 flex-1">
+                <strong>{idea.name}</strong>
+                <p>Request a custom design</p>
+              </div>
+              <ArrowRight size={18} />
+            </button>
+          </QueenieGuide>
+        ))}
         {matches.map((p) => (
           <Link key={p.id} to="/product/$productId" params={{ productId: p.id }} onClick={close}>
             <img width="64" height="64" src={p.images[0] || logo} alt="" loading="lazy" />
@@ -109,16 +149,9 @@ function Results({ close }: { close: () => void }) {
             <span>{getProductPricing(p).sellingPrice}</span>
           </Link>
         ))}
-        {!loading && !matches.length && (
+        {!ideas.length && !matches.length && (
           <div className="space-y-3 py-6 text-center">
-            {error ? (
-              <>
-                <p>We couldn’t load the collection.</p>
-                <button className="underline" onClick={() => void refreshProducts()}>
-                  Try again
-                </button>
-              </>
-            ) : products.length ? (
+            {products.length || showExamples ? (
               <>
                 <p>No matching designs yet.</p>
                 <button
@@ -144,7 +177,13 @@ function Results({ close }: { close: () => void }) {
   );
 }
 
-export function QueenieGuide({ children }: { children: ReactElement }) {
+export function QueenieGuide({
+  children,
+  example,
+}: {
+  children: ReactElement;
+  example?: DesignExample;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -153,15 +192,17 @@ export function QueenieGuide({ children }: { children: ReactElement }) {
         <img className="guide-portrait" src={queenie} alt="Queenie the crochet bunny" />
         <DialogTitle>Hi, I’m Queenie!</DialogTitle>
         <DialogDescription>I’ll help you start a custom order.</DialogDescription>
-        <GuideSteps close={() => setOpen(false)} />
+        <GuideSteps example={example} close={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function GuideSteps({ close }: { close: () => void }) {
-  const [choice, setChoice] = useState<(typeof collections)[number]>();
-  const [details, setDetails] = useState("");
+function GuideSteps({ close, example }: { close: () => void; example: DesignExample | undefined }) {
+  const [choice, setChoice] = useState(collections.find((c) => c.type === example?.type));
+  const [details, setDetails] = useState(
+    example ? "I like the “" + example.name + "” design." : "",
+  );
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
   if (!choice)
@@ -251,26 +292,62 @@ function GuideSteps({ close }: { close: () => void }) {
   );
 }
 
-export function CatalogStatus() {
+export function CatalogStatus({ types }: { types?: DesignExample["type"][] }) {
   const { loading, refreshProducts } = useProducts();
-  return loading ? (
-    <p role="status" className="py-16 text-center">
-      Loading designs…
-    </p>
-  ) : (
-    <div role="alert" className="mx-auto max-w-lg px-4 py-12 text-center">
-      <p className="mb-3">We couldn’t load these designs. You can still request a custom piece.</p>
-      <button className="underline" onClick={() => void refreshProducts()}>
-        Try again
-      </button>
-      <a
-        className="ml-5 font-semibold text-primary"
-        href={INSTAGRAM_URL}
-        target="_blank"
-        rel="noreferrer"
-      >
-        Message on Instagram ↗
-      </a>
-    </div>
+  return (
+    <section className="mx-auto max-w-5xl px-5 py-10 text-center">
+      <p role="status" className="mb-6 text-sm text-muted-foreground">
+        {loading ? (
+          "Checking prices…"
+        ) : (
+          <>
+            Live prices are unavailable.{" "}
+            <button className="font-semibold underline" onClick={() => void refreshProducts()}>
+              Try again
+            </button>
+          </>
+        )}
+      </p>
+      {types && (
+        <>
+          <h2 className="shop-serif text-3xl">Design ideas</h2>
+          <p className="mx-auto mb-6 mt-2 text-sm">
+            Choose an example to start a custom request with Queenie.
+          </p>
+          <div className="flex flex-wrap justify-center gap-4">
+            {examples
+              .filter((idea) => types.includes(idea.type))
+              .map((idea) => (
+                <QueenieGuide key={idea.name} example={idea}>
+                  <button className="group w-[calc(50%-0.5rem)] max-w-72 text-left">
+                    <div className="aspect-square overflow-hidden rounded-3xl bg-secondary">
+                      <img
+                        className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        src={idea.image}
+                        alt=""
+                        loading="lazy"
+                      />
+                    </div>
+                    <span className="mt-3 flex items-center justify-between gap-2 font-bold text-sm sm:text-base">
+                      {idea.name}
+                      <ArrowRight className="size-4 shrink-0" />
+                    </span>
+                  </button>
+                </QueenieGuide>
+              ))}
+          </div>
+        </>
+      )}
+      {!types && (
+        <a
+          className="font-semibold text-primary"
+          href={INSTAGRAM_URL}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Message on Instagram ↗
+        </a>
+      )}
+    </section>
   );
 }

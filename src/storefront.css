@@ -557,7 +557,7 @@
   font-weight: 650;
 }
 .shop-footer {
-  overflow-wrap:anywhere;
+  overflow-wrap: anywhere;
   background: #f5eef9;
 }
 .page-intro {
@@ -665,7 +665,7 @@ div:has(+ .shop-dialog)[data-state] {
   overscroll-behavior: contain;
   min-height: 105px;
 }
-.shop-results > a {
+.shop-results > :is(a, button) {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -673,7 +673,7 @@ div:has(+ .shop-dialog)[data-state] {
   border-radius: 18px;
   overflow-wrap: anywhere;
 }
-.shop-results > a:hover {
+.shop-results > :is(a, button):hover {
   background: #f5ecfc;
 }
 .shop-results img {
@@ -1032,7 +1032,7 @@ div:has(+ .shop-dialog)[data-state] {
     font-size: 13px;
     padding: 8px 11px;
   }
-  .shop-results > a {
+  .shop-results > :is(a, button) {
     gap: 10px;
     padding: 8px 4px;
     font-size: 14px;

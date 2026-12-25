@@ -58,7 +58,7 @@ function FlowersPage() {
         description="All prices include basic wrapping and ribbon. Want a flower that isn't listed? Send a photo and I'll see if I can make it."
       />
       {loading || error ? (
-        <CatalogStatus />
+        <CatalogStatus types={["bouquet"]} />
       ) : displayFlowers.length > 0 ? (
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-16 sm:grid-cols-2 lg:grid-cols-3">
           {displayFlowers.map((flower) => (
