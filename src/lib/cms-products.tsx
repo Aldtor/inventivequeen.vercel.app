@@ -7,29 +7,11 @@ import {
   useRef,
   useState,
 } from "react";
+import { useLocation } from "@tanstack/react-router";
+import { fetchStorefront, type CmsProductRow } from "./catalog";
 import type { Product, ProductType } from "@/lib/products";
 import { useAuth } from "@/lib/auth";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
-
-export interface CmsProductRow {
-  id: string;
-  name: string;
-  price: string;
-  original_price: string | null;
-  selling_price: string | null;
-  discount_percent: number | null;
-  type: ProductType;
-  size: string | null;
-  tagline: string;
-  description: string;
-  images: string[];
-  badge: string | null;
-  is_new_arrival: boolean;
-  new_arrival_days: number;
-  new_arrival_started_at: string | null;
-  is_active: boolean;
-  sort_order: number;
-}
 
 type ProductInput = Product & {
   isActive?: boolean;
@@ -108,13 +90,27 @@ function mergeProducts(cmsRows: CmsProductRow[]): Product[] {
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name));
 }
 
-export function ProductsProvider({ children }: { children: React.ReactNode }) {
-  const [cmsRows, setCmsRows] = useState<CmsProductRow[]>([]);
-  const [loading, setLoading] = useState(isSupabaseConfigured);
+export function ProductsProvider({
+  children,
+  initialRows,
+}: {
+  children: React.ReactNode;
+  initialRows: CmsProductRow[] | null;
+}) {
+  const { isAdmin, user } = useAuth();
+  const onDashboard = useLocation({
+    select: ({ pathname }) => pathname === "/admin" || pathname === "/admin/",
+  });
+  // The dashboard has its own query and state. Never replace shop rows with drafts.
+  const editor = onDashboard && isAdmin ? user?.id : undefined;
+  const [publicRows, setPublicRows] = useState<CmsProductRow[]>(initialRows ?? []);
+  const [inventory, setInventory] = useState<{ owner: string; rows: CmsProductRow[] } | null>(null);
+  const [loading, setLoading] = useState(!initialRows?.length && isSupabaseConfigured);
   const [error, setError] = useState("");
-
-  const { isAdmin } = useAuth();
   const pending = useRef<AbortController | null>(null);
+  const seeded = useRef(Boolean(initialRows?.length));
+  const refreshed = useRef(Date.now());
+
   const refreshProducts = useCallback(async () => {
     if (typeof window === "undefined") return;
     pending.current?.abort();
@@ -122,66 +118,75 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
     pending.current = request;
     setLoading(true);
     try {
-      // Admin requests must include hidden designs. Never substitute public data here.
-      const query = supabase.from("cms_products").select("*").order("sort_order");
-      if (!isAdmin) query.eq("is_active", true);
-      const timeout = new AbortController();
-      const timer = window.setTimeout(() => timeout.abort(), isAdmin ? 12000 : 3500);
-      request.signal.addEventListener("abort", () => timeout.abort(), { once: true });
-      let rows: CmsProductRow[] | null = null;
-      try {
-        const { data, error } = await query.abortSignal(timeout.signal);
-        if (!error) rows = data;
-      } catch {
-        // A failed direct connection can still recover through the public endpoint.
-      } finally {
-        clearTimeout(timer);
-      }
-      if (request.signal.aborted) return;
-      if (!rows && !isAdmin) {
-        const retry = new AbortController();
-        request.signal.addEventListener("abort", () => retry.abort(), { once: true });
-        const limit = window.setTimeout(() => retry.abort(), 7500);
+      if (editor) {
+        const timeout = window.setTimeout(() => request.abort(), 12000);
         try {
-          const res = await fetch("/api/catalog", { signal: retry.signal });
-          if (res.ok) rows = await res.json();
+          const { data, error: adminError } = await supabase
+            .from("cms_products")
+            .select("*")
+            .order("sort_order")
+            .abortSignal(request.signal);
+          if (adminError || !data || request.signal.aborted)
+            throw new Error("Inventory unavailable");
+          if (pending.current === request) setInventory({ owner: editor, rows: data });
         } finally {
-          clearTimeout(limit);
+          clearTimeout(timeout);
         }
+      } else {
+        const rows = await fetchStorefront(supabase, request.signal);
+        if (pending.current !== request) return;
+        if (!rows) throw new Error("Catalogue unavailable");
+        setPublicRows(rows);
       }
-      if (!Array.isArray(rows)) throw new Error("Catalogue unavailable");
-      if (!request.signal.aborted) {
-        setCmsRows(isAdmin ? rows : rows.filter((row) => row.is_active));
+      if (pending.current === request) {
+        refreshed.current = Date.now();
         setError("");
       }
     } catch {
-      if (!request.signal.aborted) {
+      if (pending.current === request) {
+        // A transient error must not remove a successful first render.
         setError("The catalogue could not be refreshed.");
-        setCmsRows([]);
+        refreshed.current = 0;
       }
     } finally {
-      if (!request.signal.aborted) setLoading(false);
+      if (pending.current === request) {
+        pending.current = null;
+        setLoading(false);
+      }
     }
-  }, [isAdmin]);
+  }, [editor]);
 
   useEffect(() => {
-    setCmsRows([]);
-    void refreshProducts();
-    const reconnect = () => {
-      void refreshProducts();
+    if (!editor) setInventory(null);
+    if (onDashboard && !editor) return;
+    if (!seeded.current || editor) void refreshProducts();
+    seeded.current = false;
+    const reconnect = () => void refreshProducts();
+    const onReturn = () => {
+      if (
+        !editor &&
+        !pending.current &&
+        document.visibilityState === "visible" &&
+        Date.now() - refreshed.current > 30000
+      )
+        void refreshProducts();
     };
     window.addEventListener("online", reconnect);
+    document.addEventListener("visibilitychange", onReturn);
     return () => {
-      pending.current?.abort();
+      const request = pending.current;
+      pending.current = null;
+      request?.abort();
       window.removeEventListener("online", reconnect);
+      document.removeEventListener("visibilitychange", onReturn);
     };
-  }, [refreshProducts]);
+  }, [editor, onDashboard, refreshProducts]);
 
-  const adminProducts = useMemo(() => mergeProducts(cmsRows), [cmsRows]);
-  const products = useMemo(
-    () => adminProducts.filter((product) => product.isActive !== false),
-    [adminProducts],
+  const adminProducts = useMemo(
+    () => (editor && inventory?.owner === editor ? mergeProducts(inventory.rows) : []),
+    [editor, inventory],
   );
+  const products = useMemo(() => mergeProducts(publicRows), [publicRows]);
 
   const saveProduct = useCallback(
     async (product: ProductInput) => {

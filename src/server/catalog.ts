@@ -1,26 +1,16 @@
-import { supabase } from "../lib/supabase";
+import { readPublished } from "../lib/catalog.ts";
+import { supabase } from "../lib/supabase.ts";
 
-// This read never uses the checkout service key or a visitor's session.
+// The server client has no customer session. Do not pass cookies or a service key.
+export function initialCatalog() {
+  return readPublished(supabase, AbortSignal.timeout(2500));
+}
+
 export async function publicCatalog(): Promise<Response> {
-  try {
-    const { data, error } = await supabase
-      .from("cms_products")
-      .select(
-        "id,name,price,original_price,selling_price,discount_percent,type,size,tagline,description,images,badge,is_new_arrival,new_arrival_days,new_arrival_started_at,is_active,sort_order",
-      )
-      .eq("is_active", true)
-      .order("sort_order")
-      .abortSignal(AbortSignal.timeout(5000));
-    if (!error && data) {
-      return Response.json(data, {
-        headers: { "Cache-Control": "public, max-age=0, s-maxage=45, stale-while-revalidate=90" },
-      });
-    }
-  } catch {
-    // The storefront still offers made-to-order requests when both reads fail.
-  }
-  return Response.json(
-    { error: "Catalogue unavailable" },
-    { status: 503, headers: { "Cache-Control": "no-store" } },
-  );
+  const rows = await readPublished(supabase, AbortSignal.timeout(5000));
+  // A previous empty catalogue must never mask the first published item.
+  return Response.json(rows ?? { error: "Catalogue unavailable" }, {
+    status: rows === null ? 503 : 200,
+    headers: { "Cache-Control": "no-store" },
+  });
 }

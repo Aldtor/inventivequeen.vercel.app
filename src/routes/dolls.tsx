@@ -58,7 +58,7 @@ function DollsPage() {
         title="Crochet dolls"
         description="Choose a doll and personalise the hair, outfit and colours. Ask me for a quote for intricate details."
       />
-      {loading || error ? (
+      {!displayDolls.length && (loading || error) ? (
         <CatalogStatus types={["doll"]} />
       ) : displayDolls.length > 0 ? (
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-16 sm:grid-cols-2 lg:grid-cols-3">

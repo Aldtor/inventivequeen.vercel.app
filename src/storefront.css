@@ -1318,3 +1318,84 @@ div:has(+ .shop-dialog)[data-state] {
     margin-left: -10%;
   }
 }
+
+/* Let a single published design fill the rail, including on narrow screens. */
+.featured-piece {
+  max-width: 1040px;
+  margin: auto;
+}
+.featured-link {
+  display: grid;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+  align-items: center;
+  background: linear-gradient(115deg, #fff3ed, #f4ebfb);
+  border: 1px solid #f2e5f4;
+  border-radius: 28px;
+  overflow: hidden;
+}
+.featured-photo {
+  height: 100%;
+  min-height: 280px;
+  position: relative;
+  overflow: hidden;
+}
+.featured-photo img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 0.5s var(--ease);
+}
+.featured-link:hover img {
+  transform: scale(1.04);
+}
+.featured-copy {
+  padding: clamp(24px, 4.4vw, 60px);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.featured-copy h2 {
+  margin: 10px 0;
+}
+.featured-tagline {
+  color: #604b69;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.featured-price {
+  font-weight: 700;
+  font-size: 22px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 16px 0 22px;
+}
+.featured-price span {
+  font-weight: 500;
+  font-size: 15px;
+  color: #6b5676;
+}
+@media (max-width: 650px) {
+  .featured-link {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .featured-photo {
+    min-height: 0;
+    aspect-ratio: 1.18;
+    width: 100%;
+  }
+  .featured-copy {
+    padding: 18px 20px 24px;
+  }
+  .featured-copy .pill {
+    width: 100%;
+    padding-inline: 10px;
+  }
+  .featured-price {
+    margin: 10px 0 16px;
+  }
+}

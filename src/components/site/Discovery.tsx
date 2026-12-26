@@ -49,7 +49,8 @@ function Results({ close }: { close: () => void }) {
   const [category, setCategory] = useState<keyof typeof filters>("all");
   const [sort, setSort] = useState("featured");
   const words = query.trim().toLowerCase().split(/\s+/);
-  const showExamples = !products.length && (loading || Boolean(error));
+  const waiting = !products.length && loading;
+  const showExamples = !products.length && !loading && Boolean(error);
   const ideas = showExamples
     ? examples.filter(
         (example) =>
@@ -151,7 +152,7 @@ function Results({ close }: { close: () => void }) {
             <span>{getProductPricing(p).sellingPrice}</span>
           </Link>
         ))}
-        {!ideas.length && !matches.length && (
+        {!waiting && !ideas.length && !matches.length && (
           <div className="space-y-3 py-6 text-center">
             <Queenie pose="make" className="mx-auto" />
             {products.length || showExamples ? (
@@ -337,7 +338,7 @@ export function CatalogStatus({ types }: { types?: DesignExample["type"][] }) {
           </>
         )}
       </p>
-      {types && (
+      {types && !loading && (
         <>
           <h2 className="shop-serif text-3xl">Design ideas</h2>
           <p className="mx-auto mb-6 mt-2 text-sm">
@@ -370,7 +371,7 @@ export function CatalogStatus({ types }: { types?: DesignExample["type"][] }) {
           </div>
         </>
       )}
-      {!types && (
+      {!types && !loading && (
         <a
           className="font-semibold text-primary"
           href={INSTAGRAM_URL}

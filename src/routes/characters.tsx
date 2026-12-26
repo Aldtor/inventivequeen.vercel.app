@@ -78,7 +78,7 @@ function CharactersPage() {
           <StitchIcon name="keychain" size={18} /> Keychains
         </Link>
       </nav>
-      {loading || error ? (
+      {!displayItems.length && (loading || error) ? (
         <CatalogStatus types={type ? [type] : ["plushie", "keychain"]} />
       ) : displayItems.length > 0 ? (
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-16 sm:grid-cols-2 lg:grid-cols-3">

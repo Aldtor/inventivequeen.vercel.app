@@ -66,6 +66,15 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  loader: async ({ location }) => {
+    if (
+      !import.meta.env.SSR ||
+      !/^\/(?:dolls|flowers|characters|product\/[^/]+)?\/?$/.test(location.pathname)
+    )
+      return null;
+    const { initialCatalog } = await import("../server/catalog");
+    return initialCatalog();
+  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -114,11 +123,12 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const initialRows = Route.useLoaderData();
 
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <ProductsProvider>
+        <ProductsProvider initialRows={initialRows}>
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
           <Outlet />
           <Toaster position="top-center" richColors closeButton />
