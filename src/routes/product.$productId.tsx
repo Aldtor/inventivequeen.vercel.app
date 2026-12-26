@@ -31,8 +31,10 @@ import { INSTAGRAM_URL, SiteLayout } from "@/components/site/SiteLayout";
 import type { Product, ProductType } from "@/lib/products";
 import { CatalogStatus } from "@/components/site/Discovery";
 import { SaveDesign } from "@/components/site/SavedDesigns";
+import { PhotoViewer } from "@/components/site/PhotoViewer";
+import { YarnSamples } from "@/components/site/GiftStudio";
+import { getProductPricing } from "@/lib/product-display";
 import { ProductPhoto } from "@/components/site/ProductPhoto";
-import logo from "@/assets/logo.png";
 import { reveal } from "@/hooks/use-shop-motion";
 import { useProducts } from "@/lib/cms-products";
 import { addToCart, parsePrice } from "@/lib/cart";
@@ -128,6 +130,9 @@ function ProductDetailsPage() {
   const [isZoomOpen, setIsZoomOpen] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [customNote, setCustomNote] = useState("");
+  const [shades, setShades] = useState<string[]>([]);
+  const colours = shades.length ? "Preferred colours: " + shades.join(", ") + ". " : "";
+  const itemNote = (colours + customNote.trim()).trim();
   const [added, setAdded] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [activeTab, setActiveTab] = useState<
@@ -220,6 +225,7 @@ function ProductDetailsPage() {
   useEffect(() => {
     setActiveImageIndex(0);
     setCustomNote("");
+    setShades([]);
     setQuantity(1);
     setActiveTab("details");
     setAdded(false);
@@ -228,7 +234,7 @@ function ProductDetailsPage() {
   // Pricing calculations
   const displayPrice = product?.sellingPrice || product?.price || "Request a quote";
   const numPrice = parsePrice(displayPrice);
-  const originalPrice = product?.originalPrice;
+  const originalPrice = product && getProductPricing(product).originalPrice;
   const discountPercent = product?.discountPercent;
   const totalPrice = numPrice * quantity;
 
@@ -247,7 +253,7 @@ function ProductDetailsPage() {
   // Cart actions
   const handleAddToCart = () => {
     if (!product) return;
-    const safeNote = customNote.trim() ? sanitizeText(customNote.trim(), 500) : undefined;
+    const safeNote = itemNote ? sanitizeText(itemNote, 500) : undefined;
     addToCart(
       {
         id: product.id,
@@ -268,7 +274,7 @@ function ProductDetailsPage() {
 
   const handleBuyNow = () => {
     if (!product) return;
-    const safeNote = customNote.trim() ? sanitizeText(customNote.trim(), 500) : undefined;
+    const safeNote = itemNote ? sanitizeText(itemNote, 500) : undefined;
     addToCart(
       {
         id: product.id,
@@ -351,7 +357,7 @@ function ProductDetailsPage() {
     );
   }
 
-  const currentImage = images[activeImageIndex] || images[0] || logo;
+  const currentImage = images[activeImageIndex] || images[0] || "/queenie.svg";
   function stepPhoto(step: number) {
     setActiveImageIndex((index) => (index + step + images.length) % images.length);
   }
@@ -435,28 +441,32 @@ function ProductDetailsPage() {
                   ) : null}
 
                   {/* Main Display Image */}
-                  <ProductPhoto
-                    key={product.id}
-                    src={currentImage}
-                    name={product.name}
-                    onZoom={() => setIsZoomOpen(true)}
-                    onStep={images.length > 1 ? stepPhoto : undefined}
-                  />
-
-                  {/* Hover Shine */}
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/20 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
-
-                  {/* Expand button */}
-                  <button
-                    type="button"
-                    onClick={() => setIsZoomOpen(true)}
-                    className="absolute bottom-4 right-4 z-20 flex size-10 items-center justify-center rounded-full bg-white/80 text-foreground shadow-lg backdrop-blur-md transition-transform hover:scale-110 active:scale-95 cursor-pointer"
-                    title="Expand photo"
-                  >
-                    <Maximize2 className="size-4" />
-                  </button>
-
-                  {/* Multi-image Arrows */}
+                  {images.length ? (
+                    <>
+                      {" "}
+                      <ProductPhoto
+                        key={product.id}
+                        src={currentImage}
+                        name={product.name}
+                        onZoom={() => setIsZoomOpen(true)}
+                        onStep={images.length > 1 ? stepPhoto : undefined}
+                      />
+                      {/* Hover Shine */}
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/20 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+                      {/* Expand button */}
+                      <button
+                        type="button"
+                        onClick={() => setIsZoomOpen(true)}
+                        className="absolute bottom-4 right-4 z-20 flex size-10 items-center justify-center rounded-full bg-white/80 text-foreground shadow-lg backdrop-blur-md transition-transform hover:scale-110 active:scale-95 cursor-pointer"
+                        title="Expand photo"
+                      >
+                        <Maximize2 className="size-4" />
+                      </button>
+                      {/* Multi-image Arrows */}
+                    </>
+                  ) : (
+                    <PhotoPending />
+                  )}
                   {images.length > 1 && (
                     <>
                       <button
@@ -562,7 +572,7 @@ function ProductDetailsPage() {
                   {product.name}
                 </h1>
                 <p className="mt-2 text-base text-muted-foreground leading-relaxed">
-                  {product.tagline || product.description}
+                  {product.tagline || product.description.split("\n")[0]?.replaceAll("**", "")}
                 </p>
               </div>
 
@@ -645,11 +655,35 @@ function ProductDetailsPage() {
 
               {/* Custom Reference Note Input */}
               <div className="space-y-2">
-                <label className="block text-xs font-bold text-lilac-deep">
-                  Customization Instructions / Reference Note (Optional)
+                <details className="product-palette">
+                  <summary>
+                    <StitchIcon name="yarn" size={26} />
+                    {shades.length ? shades.join(" + ") : "Request yarn colours"}
+                    <ChevronRight size={17} />
+                  </summary>
+                  <YarnSamples
+                    shades={shades}
+                    setShades={(next) => {
+                      const prefix = next.length
+                        ? "Preferred colours: " + next.join(", ") + ". "
+                        : "";
+                      if (prefix.length + customNote.length > 500) {
+                        toast.error("Shorten your note to leave space for these colours.");
+                        return;
+                      }
+                      setShades(next);
+                    }}
+                  />
+                  <p>
+                    Colour preferences go in your item note. Confirm exact shades with the maker.
+                  </p>
+                </details>
+                <label htmlFor="product-note" className="block text-sm font-bold text-lilac-deep">
+                  Personalisation note (optional)
                 </label>
                 <textarea
-                  maxLength={500}
+                  id="product-note"
+                  maxLength={500 - colours.length}
                   value={customNote}
                   onChange={(e) => setCustomNote(e.target.value)}
                   placeholder="Specify custom hair colour, outfit details, flower wrapping colours, or a gift card message..."
@@ -853,35 +887,64 @@ function ProductDetailsPage() {
                     <h3 className="font-display text-xl font-bold text-lilac-deep">
                       About this creation
                     </h3>
-                    <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-                      {product.description ||
-                        "Every piece is lovingly hand-stitched stitch by stitch using premium milk cotton yarn. Unlike mass-manufactured items, each creation boasts unique artisan charm and personality that will be cherished for years to come."}
-                    </p>
+                    <div className="studio-description">
+                      {(
+                        product.description ||
+                        product.tagline ||
+                        "Handmade to order. Ask the maker for design details."
+                      )
+                        .split(/\n+/)
+                        .map(
+                          (line, index) =>
+                            line.trim() && (
+                              <p key={index}>
+                                {line
+                                  .trim()
+                                  .split(/(\*\*[^*]+\*\*)/g)
+                                  .map((segment, i) =>
+                                    segment.startsWith("**") && segment.endsWith("**") ? (
+                                      <strong key={i}>{segment.slice(2, -2)}</strong>
+                                    ) : (
+                                      segment
+                                    ),
+                                  )}
+                              </p>
+                            ),
+                        )}
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                     <div className="p-4 rounded-2xl bg-white/40 border border-white/60 space-y-1.5">
-                      <p className="text-xs font-bold text-lilac-deep">🧶 Yarn &amp; Materials</p>
+                      <p className="text-xs font-bold text-lilac-deep">
+                        <StitchIcon name="yarn" size={22} /> Yarn &amp; Materials
+                      </p>
                       <p className="text-xs text-muted-foreground">
-                        Crafted from 100% Milk Cotton yarn — velvety soft to the touch,
-                        hypoallergenic, and baby-safe.
+                        The studio uses milk cotton yarn. Ask the maker about the exact fibres and
+                        finishes for this design.
                       </p>
                     </div>
                     <div className="p-4 rounded-2xl bg-white/40 border border-white/60 space-y-1.5">
-                      <p className="text-xs font-bold text-lilac-deep">☁️ Filling &amp; Safety</p>
+                      <p className="text-xs font-bold text-lilac-deep">
+                        <StitchIcon name="plushie" size={22} /> Finishing details
+                      </p>
                       <p className="text-xs text-muted-foreground">
-                        Stuffed with high-resilience A-grade micro-polyfill that retains its plush
-                        shape forever. Safety eyes securely locked.
+                        Ask about filling, fastenings and other small details before choosing a
+                        piece for a young child.
                       </p>
                     </div>
                     <div className="p-4 rounded-2xl bg-white/40 border border-white/60 space-y-1.5">
-                      <p className="text-xs font-bold text-lilac-deep">📏 Measurements</p>
+                      <p className="text-xs font-bold text-lilac-deep">
+                        <Ruler className="inline" size={18} /> Measurements
+                      </p>
                       <p className="text-xs text-muted-foreground">
                         {product.size || "Custom dimensions available upon request"}.
                       </p>
                     </div>
                     <div className="p-4 rounded-2xl bg-white/40 border border-white/60 space-y-1.5">
-                      <p className="text-xs font-bold text-lilac-deep">🎀 Presentation</p>
+                      <p className="text-xs font-bold text-lilac-deep">
+                        <StitchIcon name="bow" size={22} /> Presentation
+                      </p>
                       <p className="text-xs text-muted-foreground">
                         Delivered in a lovely protective gift box with handwritten note and ribbon
                         wrap.
@@ -1142,7 +1205,7 @@ function ProductDetailsPage() {
 
             <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
               {relatedProducts.map((rel) => {
-                const relImage = rel.images[0] || currentImage;
+                const relImage = rel.images[0];
                 const relPrice = rel.sellingPrice || rel.price;
                 return (
                   <Link
@@ -1157,12 +1220,16 @@ function ProductDetailsPage() {
                           {rel.badge}
                         </span>
                       )}
-                      <img
-                        src={relImage}
-                        alt={rel.name}
-                        className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        loading="lazy"
-                      />
+                      {relImage ? (
+                        <img
+                          src={relImage}
+                          alt={rel.name}
+                          className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <PhotoPending />
+                      )}
                     </div>
                     <div className="mt-3 space-y-1">
                       <h3 className="font-display text-sm sm:text-base font-bold text-lilac-deep group-hover:text-primary transition-colors truncate">
@@ -1357,23 +1424,24 @@ function ProductDetailsPage() {
             )}
           </DialogContent>
         </Dialog>
-        <Dialog open={isZoomOpen} onOpenChange={setIsZoomOpen}>
-          <DialogContent className="photo-dialog">
-            <DialogTitle className="sr-only">{product.name}</DialogTitle>
-            <DialogDescription className="sr-only">Enlarged product photo</DialogDescription>
-            <img
-              src={currentImage}
-              alt={product.name}
-              className="mx-auto max-h-[88dvh] rounded-3xl object-contain"
-            />
-            {images.length > 1 && (
-              <span className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-4 py-1.5 text-xs font-bold text-white">
-                {activeImageIndex + 1} / {images.length}
-              </span>
-            )}
-          </DialogContent>
-        </Dialog>
+        <PhotoViewer
+          name={product.name}
+          images={images}
+          index={activeImageIndex}
+          open={isZoomOpen}
+          onOpenChange={setIsZoomOpen}
+          step={stepPhoto}
+        />
       </div>
     </SiteLayout>
+  );
+}
+
+function PhotoPending() {
+  return (
+    <div className="studio-pending">
+      <StitchIcon name="yarn" size={64} />
+      <span>No photo yet</span>
+    </div>
   );
 }

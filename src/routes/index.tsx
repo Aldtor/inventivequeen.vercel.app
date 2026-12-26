@@ -11,9 +11,8 @@ import { AskQueenie } from "@/components/site/QueenieChat";
 import { useProducts } from "@/lib/cms-products";
 import { reveal } from "@/hooks/use-shop-motion";
 import { useReviews } from "@/lib/cms-reviews";
-import { getProductPricing } from "@/lib/product-display";
+import { StudioShelf } from "@/components/site/StudioShelf";
 import queenie from "@/assets/queenie.webp";
-import logo from "@/assets/logo.png";
 import videoBookmark from "@/assets/videos/video-bookmark.mp4";
 import videoTeddy from "@/assets/videos/video-teddy-1.mp4";
 
@@ -121,84 +120,13 @@ function Hero() {
 
 function Home() {
   const { products, loading, error, refreshProducts } = useProducts();
-  const spotlight = products.length === 1 ? products[0] : null;
   const hydrated = useHydrated();
   const { approvedReviews } = useReviews();
   const featured = approvedReviews.filter((r) => r.isFeatured);
   return (
     <SiteLayout>
       <Hero />
-      {spotlight && (
-        <section id="collections" aria-label="From the studio" className="home-section">
-          <article ref={reveal} className="design-tile featured-piece">
-            <SaveDesign
-              design={{
-                id: spotlight.id,
-                name: spotlight.name,
-                image: spotlight.images[0] || logo,
-              }}
-            />
-            <Link
-              className="featured-link"
-              to="/product/$productId"
-              params={{ productId: spotlight.id }}
-            >
-              <div className="featured-photo">
-                <img
-                  src={spotlight.images[0] || logo}
-                  alt={spotlight.name}
-                  width={520}
-                  height={520}
-                />
-              </div>
-              <div className="featured-copy">
-                <p className="kicker">
-                  <StitchIcon name="yarn" size={30} /> From the studio
-                </p>
-                <h2>{spotlight.name}</h2>
-                {spotlight.tagline && <p className="featured-tagline">{spotlight.tagline}</p>}
-                <p className="featured-price">
-                  {getProductPricing(spotlight).sellingPrice}
-                  {spotlight.size && <span>{spotlight.size}</span>}
-                </p>
-                <span className="pill violet">
-                  View details &amp; photos <ArrowRight size={18} />
-                </span>
-              </div>
-            </Link>
-          </article>
-        </section>
-      )}
-      {products.length > 1 && (
-        <section id="collections" className="home-section">
-          <div className="section-title">
-            <h2>From the studio</h2>
-            <ShopSearch>
-              <button className="text-link">
-                Shop all <ArrowRight size={18} />
-              </button>
-            </ShopSearch>
-          </div>
-          <div className="collection-grid">
-            {products.slice(0, 8).map((p) => (
-              <div ref={reveal} key={p.id} className="design-tile">
-                <SaveDesign design={{ id: p.id, name: p.name, image: p.images[0] || logo }} />
-                <Link
-                  className="studio-product"
-                  to="/product/$productId"
-                  params={{ productId: p.id }}
-                >
-                  <div>
-                    <img src={p.images[0] || logo} loading="lazy" alt="" width="400" height="400" />
-                  </div>
-                  <h3>{p.name}</h3>
-                  <p>{getProductPricing(p).sellingPrice}</p>
-                </Link>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {products.length > 0 && <StudioShelf products={products} />}
       <section id={!products.length ? "collections" : undefined} className="home-section">
         {!products.length && (loading || error) && (
           <p role="status" className="mb-5 text-center text-sm text-muted-foreground">

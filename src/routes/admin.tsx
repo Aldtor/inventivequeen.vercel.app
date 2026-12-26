@@ -144,6 +144,18 @@ interface ProductDraft {
   isIdLocked: boolean;
 }
 
+// Advisory only. A maker can intentionally publish a sample or an image-free listing.
+function listingChecks(draft: ProductDraft) {
+  const checks: string[] = [];
+  if (!draft.name.trim() || draft.name.trim().toLowerCase() === "new crochet design")
+    checks.push("Give the piece its own name.");
+  if (!draft.imagesText.trim()) checks.push("Add a product photo.");
+  if (parsePriceValue(draft.sellingPrice || draft.price) <= 1)
+    checks.push("Check the selling price.");
+  if (!draft.description.trim()) checks.push("Describe the piece.");
+  return checks;
+}
+
 function toDraft(product: Product): ProductDraft {
   const sellingPrice = product.sellingPrice || product.price;
   const calculatedDiscount = product.originalPrice
@@ -1248,13 +1260,16 @@ function ProductsAdminSection({ focus }: { focus: FocusItem }) {
     }
   };
 
+  const needsReview = drafts.filter((d) => d.isActive && listingChecks(d).length > 0);
   const filteredDrafts = drafts.filter((d) => {
     if (d.id === expanded) return true;
     const match =
       visibility === "all" ||
-      (visibility === "edited"
-        ? edits.has(d.id)
-        : visibility === (d.isActive ? "active" : "hidden"));
+      (visibility === "review"
+        ? needsReview.includes(d)
+        : visibility === "edited"
+          ? edits.has(d.id)
+          : visibility === (d.isActive ? "active" : "hidden"));
     return (
       match &&
       (categoryFilter === "all" || d.type === categoryFilter) &&
@@ -1286,6 +1301,27 @@ function ProductsAdminSection({ focus }: { focus: FocusItem }) {
           The catalogue couldn’t be loaded. Your local edits are still here.
           <button className="cms-button" onClick={() => void refreshProducts()}>
             Retry
+          </button>
+        </div>
+      )}
+      {!error && needsReview.length > 0 && visibility !== "review" && (
+        <div className="cms-notice warning">
+          <span>
+            {needsReview.length} {needsReview.length === 1 ? "listing needs" : "listings need"} a
+            check. Review details and visibility.
+          </span>
+          <button
+            type="button"
+            className="cms-button"
+            onClick={() => {
+              setVisibility("review");
+              setCategoryFilter("all");
+              setSearchTerm("");
+              setExpanded("");
+              setSelectedIds([]);
+            }}
+          >
+            Review listings
           </button>
         </div>
       )}
@@ -1340,6 +1376,7 @@ function ProductsAdminSection({ focus }: { focus: FocusItem }) {
           <option value="active">Active</option>
           <option value="hidden">Hidden</option>
           <option value="edited">Unsaved changes</option>
+          <option value="review">Needs review ({needsReview.length})</option>
         </select>
         {/* Bulk Selection Toggle */}
         <button
@@ -1486,6 +1523,7 @@ function ProductsAdminSection({ focus }: { focus: FocusItem }) {
       <div className="cms-records cms-panel">
         {filteredDrafts.map((draft) => {
           const isSaving = savingId === draft.id;
+          const checks = listingChecks(draft);
           const imageList = draft.imagesText.split(/\r?\n/).filter(Boolean);
           const orig = parsePriceValue(draft.originalPrice);
           const sell = parsePriceValue(draft.sellingPrice);
@@ -1586,6 +1624,31 @@ function ProductsAdminSection({ focus }: { focus: FocusItem }) {
                     </div>
                   </div>
 
+                  {checks.length > 0 && (
+                    <div className="cms-notice warning mt-4">
+                      <div>
+                        <strong>
+                          {draft.isActive
+                            ? edits.has(draft.id)
+                              ? "Visible to customers after saving"
+                              : "Visible to customers"
+                            : edits.has(draft.id)
+                              ? "Hidden from the shop after saving"
+                              : "Hidden from the shop"}
+                        </strong>
+                        <p className="mt-1 text-sm">{checks.join(" ")}</p>
+                      </div>
+                      {draft.isActive && (
+                        <button
+                          type="button"
+                          className="cms-button"
+                          onClick={() => updateDraft(draft.id, { isActive: false })}
+                        >
+                          <EyeOff size={16} /> Mark as hidden
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {/* Split Editor Layout: Form on Left + Live Preview on Right */}
                   <div className="grid gap-6 lg:grid-cols-12 pt-4">
                     {/* Form Fields: 8 columns */}

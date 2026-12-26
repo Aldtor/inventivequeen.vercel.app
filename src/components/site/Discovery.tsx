@@ -1,6 +1,6 @@
 import { Queenie, StitchIcon } from "@/components/site/Atelier";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Check, Copy, Instagram, X } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import { useState, type ReactElement } from "react";
 
 import {
@@ -10,13 +10,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { GuideSteps } from "./GiftStudio";
 import { SaveDesign } from "./SavedDesigns";
 import { useProducts } from "@/lib/cms-products";
-import { getProductPricing } from "@/lib/product-display";
-import { parsePrice } from "@/lib/cart";
+import { getProductPricing, parsePriceValue } from "@/lib/product-display";
+import { searchProducts } from "@/lib/shop-query";
 import type { ProductType } from "@/lib/products";
-import { collections, INSTAGRAM_URL, examples, type DesignExample } from "@/lib/collections";
-import logo from "@/assets/logo.png";
+import { INSTAGRAM_URL, examples, type DesignExample } from "@/lib/collections";
 
 const filters: Record<ProductType | "all", string> = {
   all: "All",
@@ -63,15 +63,15 @@ function Results({ close }: { close: () => void }) {
           ),
       )
     : [];
-  const matches = products.filter((p) => {
-    if (category !== "all" && p.type !== category) return false;
-    const text = [p.name, p.tagline, p.description, p.size, p.type, filters[p.type]]
-      .join(" ")
-      .toLowerCase();
-    return words.every((word) => text.includes(word));
-  });
+  const matches = searchProducts(products, query).filter(
+    (p) => category === "all" || category === p.type,
+  );
   if (sort !== "featured")
-    matches.sort((a, b) => (sort === "low" ? 1 : -1) * (parsePrice(a.price) - parsePrice(b.price)));
+    matches.sort(
+      (a, b) =>
+        (sort === "low" ? 1 : -1) *
+        (parsePriceValue(a.sellingPrice || a.price) - parsePriceValue(b.sellingPrice || b.price)),
+    );
   return (
     <>
       <div className="search-input">
@@ -80,7 +80,7 @@ function Results({ close }: { close: () => void }) {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Try “bunny” or “pink roses”"
+          placeholder="Try “dolls under ₹1,000”"
           aria-label="Search products"
         />
         {query && (
@@ -144,7 +144,7 @@ function Results({ close }: { close: () => void }) {
         ))}
         {matches.map((p) => (
           <Link key={p.id} to="/product/$productId" params={{ productId: p.id }} onClick={close}>
-            <img width="64" height="64" src={p.images[0] || logo} alt="" loading="lazy" />
+            <img width="64" height="64" src={p.images[0] || "/queenie.svg"} alt="" loading="lazy" />
             <div className="min-w-0 flex-1">
               <strong>{p.name}</strong>
               <p>{filters[p.type]}</p>
@@ -171,9 +171,9 @@ function Results({ close }: { close: () => void }) {
             ) : (
               <p>There are no listed designs right now.</p>
             )}
-            <Link className="block font-bold" to="/contact" onClick={close}>
-              Ask about a custom design →
-            </Link>
+            <QueenieGuide>
+              <button className="block mx-auto font-bold">Plan a custom design →</button>
+            </QueenieGuide>
           </div>
         )}
       </div>
@@ -196,135 +196,6 @@ export function QueenieGuide({
         <GuideSteps example={example} close={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
-  );
-}
-
-export function GuideSteps({
-  close,
-  example,
-}: {
-  close: () => void;
-  example: DesignExample | undefined;
-}) {
-  const [choice, setChoice] = useState(collections.find((c) => c.type === example?.type));
-  const [details, setDetails] = useState(
-    example ? "I like the “" + example.name + "” design." : "",
-  );
-  const [copied, setCopied] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const intro = (
-    <header className="guide-intro">
-      <Queenie pose={copied ? "gift" : choice ? "make" : "wave"} />
-      <div>
-        <DialogTitle>
-          {copied ? "Request copied!" : choice ? "Your design" : "Hi, I’m Queenie!"}
-        </DialogTitle>
-        <DialogDescription aria-live="polite">
-          {copied
-            ? "Paste it into an Instagram message to send it."
-            : choice
-              ? "Let’s add the details."
-              : "I’ll help you start a custom order."}
-        </DialogDescription>
-      </div>
-    </header>
-  );
-  if (!choice)
-    return (
-      <>
-        {intro}
-        <p className="font-semibold">What would you like made?</p>
-        <div className="guide-grid">
-          {collections.map((c) => (
-            <button key={c.type} onClick={() => setChoice(c)}>
-              <img src={c.image} alt="" />
-              {c.title}
-            </button>
-          ))}
-        </div>
-        <Link to="/how-to-order" onClick={close} className="text-sm underline">
-          How online ordering works
-        </Link>
-      </>
-    );
-  const message =
-    "Hi Inventive Queen! I’d like to order " +
-    choice.prompt +
-    ". " +
-    details.trim() +
-    " Could you let me know the price and timing?";
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(message);
-      setCopied(true);
-      setFailed(false);
-    } catch {
-      setCopied(false);
-      setFailed(true);
-    }
-  }
-  return (
-    <>
-      {intro}
-      <div className="guide-details space-y-3 text-left">
-        <button
-          className="inline-flex items-center gap-2 font-bold"
-          onClick={() => {
-            setChoice(undefined);
-            setDetails("");
-            setFailed(false);
-            setCopied(false);
-          }}
-        >
-          <ArrowLeft size={16} /> {choice.title}
-        </button>
-        <p>{choice.tip}</p>
-        <textarea
-          aria-label="Custom design details"
-          placeholder="Describe your idea…"
-          maxLength={700}
-          rows={3}
-          value={details}
-          onChange={(e) => {
-            setDetails(e.target.value);
-            setCopied(false);
-            setFailed(false);
-          }}
-        />
-        <p>
-          {copied
-            ? "Remember to attach your reference photo."
-            : failed
-              ? "Select the text below and copy it into an Instagram message."
-              : "Copy your request, then send it on Instagram with your reference photo."}
-        </p>
-        {failed && (
-          <textarea
-            readOnly
-            aria-label="Select and copy this request"
-            onFocus={(e) => e.target.select()}
-            value={message}
-          />
-        )}
-        <div className="flex flex-wrap gap-2">
-          <button className="pill frost" onClick={copy}>
-            {copied ? <Check /> : <Copy />}
-            {copied ? "Copied" : "Copy request"}
-          </button>
-          <a className="pill violet" href={INSTAGRAM_URL} target="_blank" rel="noreferrer">
-            <Instagram /> Instagram
-          </a>
-        </div>
-        <Link
-          to={choice.to}
-          search={choice.to === "/characters" ? { type: choice.type } : {}}
-          onClick={close}
-          className="inline-flex items-center gap-2 font-semibold"
-        >
-          Browse {choice.title.toLowerCase()} <ArrowRight size={16} />
-        </Link>
-      </div>
-    </>
   );
 }
 

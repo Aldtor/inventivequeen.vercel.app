@@ -90,3 +90,46 @@ test("sensitive input and unrelated questions stay outside the shop answers", ()
     assert.match(ask(q).text, /only answer/, q);
   }
 });
+
+test("follow-up choices, paging and a personalisation request stay with a published design", () => {
+  const more = [3, 4, 5, 6].map((i) => ({ ...design, id: "d" + i, name: "Doll " + i }));
+  const first = ask("Show designs", { products: [...products, ...more] });
+  const next = ask("Show more", { products: [...products, ...more.slice(0, 3)], more: first.more });
+  assert.deepEqual(next.picks, ["d4", "d5"]);
+  assert.deepEqual(ask("the second one", { previous: ["p1", "p2"] }).picks, ["p2"]);
+  assert.ok(!ask("the second one", { previous: ["p1", "p3"] }).picks);
+  assert.equal(ask("Can I customise it?", { focus: "p1", limit: 850 }).designId, "p1");
+  assert.equal(ask("Can I customise it?", { focus: "p1", limit: 850 }).requestLimit, 850);
+  assert.equal(ask("Can I customise it?", { focus: "p3" }).designId, undefined);
+});
+test("price intervals, Hindi and compact budgets respect the selling price", () => {
+  for (const q of [
+    "dolls under 1k",
+    "gifts between ₹600 and ₹800",
+    "₹६५० तक",
+    "700 ke andar",
+    "₹600–₹800",
+  ])
+    assert.deepEqual(ask(q).picks, ["p1"], q);
+  assert.ok(!ask("gifts under ₹650").picks);
+  assert.ok(!ask("dolls between ₹700 and ₹800").picks);
+});
+
+test("category requests and gift planning remember the last selection", () => {
+  assert.equal(ask("can you make a custom keychain?").category, "keychain");
+  assert.equal(ask("flowers under ₹200").category, "bouquet");
+  const choice = ask("the first one", { previous: ["p1", "p2"], limit: 900 });
+  assert.equal(choice.requestLimit, 900);
+  assert.equal(ask("what size is it?", { focus: "p1", limit: 900 }).requestLimit, 900);
+});
+
+test("shop search combines names, categories and amounts without hiding exact IDs", async () => {
+  const { searchProducts, readBudget } = await import("../src/lib/shop-query.ts");
+  assert.deepEqual(searchProducts(products, "gifts between 600 and 750"), [design]);
+  assert.deepEqual(searchProducts(products, "Dolls under 1k"), [design]);
+  assert.deepEqual(searchProducts(products, "flowers up to ₹1,200"), [other]);
+  assert.deepEqual(searchProducts(products, "Mira under ₹650"), []);
+  assert.deepEqual(searchProducts(products, "Secret bear"), []);
+  assert.equal(readBudget("IQ-DOL-001"), undefined);
+  assert.equal(readBudget("is it 11 cm?"), undefined);
+});

@@ -1,3 +1,4 @@
+import { readBudget, withinBudget } from "./shop-query.ts";
 import { shopFAQ } from "./shop-faq.ts";
 import type { Product, ProductType } from "./products";
 import { getProductPricing, parsePriceValue } from "./product-display.ts";
@@ -28,11 +29,18 @@ export type Reply = {
   custom?: boolean;
   next?: string[];
   retry?: boolean;
+  designId?: string | undefined;
+  requestLimit?: number | undefined;
+  category?: ProductType | undefined;
+  more?: string[];
 };
 export type ShopContext = {
   products: Product[];
   focus?: string | undefined;
   unavailable?: boolean;
+  previous?: string[] | undefined;
+  more?: string[] | undefined;
+  limit?: number | undefined;
 };
 
 // Each row contains labelled example questions, a public answer and its shop page.
@@ -374,27 +382,61 @@ export function answer(question: string, context: ShopContext): Reply {
   )
     return { text: topics[0][2], source: "/faq", next: suggestions };
   const products = context.products.filter((p) => p.isActive === true);
-  const product = products
-    .filter(
-      (p) =>
-        (clean(p.name) && (" " + q + " ").includes(" " + clean(p.name) + " ")) ||
-        (clean(p.id) && (" " + q + " ").includes(" " + clean(p.id) + " ")),
-    )
-    .sort((a, b) => b.name.length - a.name.length)[0];
-  const category = categories.find(([, pattern]) => pattern.test(q))?.[0];
-  const budget = question
-    .toLowerCase()
-    .replaceAll(",", "")
-    .match(
-      /(?:under|below|within|less than|up to|upto|max(?:imum)?|budget(?: of)?|around|for|₹|rs\.?|inr)\s*(?:₹|rs\.?|inr)?\s*(\d{2,6})\b/,
+  const ordinal =
+    /^(?:tell me about |show me |what about |how much is |price of )?(?:the )?(first|second|third|1st|2nd|3rd)(?: one| design| item| product)?$/.exec(
+      q,
     );
+  const index = ordinal
+    ? ["first", "second", "third", "1st", "2nd", "3rd"].indexOf(ordinal[1]!) % 3
+    : -1;
+  if (index >= 0 && !products.some((p) => p.id === context.previous?.[index]))
+    return {
+      text: "Which design did you mean? Ask by name or show the collection again.",
+      source: "/",
+      next: suggestions,
+    };
+  if (/^(show more|more designs|next designs|more options)$/.test(q)) {
+    const remaining = context.more?.filter((id) => products.some((p) => p.id === id)) ?? [];
+    if (!remaining.length || context.unavailable)
+      return {
+        text: "Try a new budget or ask for a custom piece.",
+        source: "/",
+        custom: true,
+        next: suggestions,
+      };
+    return {
+      text: "Here are more matching designs.",
+      source: "/",
+      picks: remaining.slice(0, 3),
+      more: remaining.slice(3),
+      requestLimit: context.limit,
+      next: remaining.length > 3 ? ["Show more", "Custom order"] : suggestions,
+    };
+  }
+  const product =
+    products.find((p) => index >= 0 && p.id === context.previous?.[index]) ??
+    products
+      .filter(
+        (p) =>
+          (clean(p.name) && (" " + q + " ").includes(" " + clean(p.name) + " ")) ||
+          (clean(p.id) && (" " + q + " ").includes(" " + clean(p.id) + " ")),
+      )
+      .sort((a, b) => b.name.length - a.name.length)[0];
+  const category = categories.find(([, pattern]) => pattern.test(q))?.[0];
+  const budget = readBudget(question);
+  const limit = budget ? (budget.max > 0 ? budget.max : undefined) : context.limit;
+  const focus = products.find((p) => p.id === context.focus);
+  const selected =
+    product ?? (!category && /\b(it|this|that|same|one)\b/.test(q) ? focus : undefined);
   const contextQuery = product
     ? q.replace(clean(product.name), "").replace(clean(product.id), "")
     : q;
   const signal = category
     ? contextQuery.replace(categories.find(([name]) => category === name)![1], "")
     : contextQuery;
-  let intent = match(signal);
+  let intent = ordinal ? undefined : match(signal);
+  if (budget && ["currency", "hello", "range", "about"].includes(intent?.[0] ?? ""))
+    intent = undefined;
   if (
     intent?.[0] === "range" &&
     !/\b(shop|collections?|categories|sell|products?|available|make|range|designs?|order)\b/.test(q)
@@ -408,7 +450,9 @@ export function answer(question: string, context: ShopContext): Reply {
       text: "The product photos show the listed colours. For another shade, share a reference photo and the colours you’d like with the maker.",
       source: "/how-to-order",
       custom: true,
-      ...(product ? { picks: [product.id] } : {}),
+      designId: selected?.id,
+      requestLimit: limit,
+      ...(selected ? { picks: [selected.id] } : {}),
     };
   if (/\b(what did i order|my purchases|previous orders|order number|past orders)\b/.test(q))
     intent = topics.find((t) => t[0] === "track");
@@ -482,6 +526,9 @@ export function answer(question: string, context: ShopContext): Reply {
       text,
       source,
       custom,
+      designId: custom ? selected?.id : undefined,
+      category,
+      requestLimit: custom ? limit : undefined,
       next: custom
         ? ["Delivery time", "Payment options"]
         : id === "shipping"
@@ -504,6 +551,7 @@ export function answer(question: string, context: ShopContext): Reply {
         piece +
         " to order. I don’t see one listed right now. Send a photo and your colours for a custom quote.",
       custom: true,
+      category,
       source: "/how-to-order",
       next: ["Custom order", "Show designs"],
     };
@@ -525,23 +573,19 @@ export function answer(question: string, context: ShopContext): Reply {
       retry: true,
       custom: true,
     };
-  const focus = products.find((p) => p.id === context.focus);
   const specific =
     product ??
     (!category && !budget && (wantsPrice || wantsSize || /\b(it|this|that)\b/.test(q))
       ? focus
       : undefined);
-  const max = budget ? Number(budget[1]) : Infinity;
-  const choices = products.filter((p) => {
-    const price = parsePriceValue(p.sellingPrice || p.price);
-    return (
+  const choices = products.filter(
+    (p) =>
       (!specific || p.id === specific.id) &&
       (!category || p.type === category) &&
-      (!budget || (price > 0 && price <= max))
-    );
-  });
+      withinBudget(p, budget),
+  );
   if (!choices.length) {
-    const reason = budget ? " within ₹" + max.toLocaleString("en-IN") : "";
+    const reason = budget ? " " + budget.label : "";
     return {
       text:
         "I couldn’t find a listed design" +
@@ -549,18 +593,23 @@ export function answer(question: string, context: ShopContext): Reply {
         " that matches. You can request a custom piece and ask the maker to confirm a quote.",
       source: "/how-to-order",
       custom: true,
+      category,
+      requestLimit: limit,
       next: ["Custom order", "Show designs"],
     };
   }
-  if (budget || /\b(cheapest|cheap|affordable)\b/.test(q))
+  if (/\b(cheapest|cheap|affordable)\b/.test(q))
     choices.sort(
       (a, b) =>
         parsePriceValue(a.sellingPrice || a.price) - parsePriceValue(b.sellingPrice || b.price),
     );
+  else choices.sort((a, b) => Number(!!b.images?.length) - Number(!!a.images?.length));
   const item = choices[0]!;
   const one = choices.length === 1;
   const extra =
-    one && !wantsSize && !wantsPrice ? (item.tagline || item.description || "").slice(0, 220) : "";
+    one && !wantsSize && !wantsPrice
+      ? (item.tagline || item.description || "").replaceAll("**", "").slice(0, 220)
+      : "";
   const text = one
     ? item.name +
       " is listed at " +
@@ -575,15 +624,17 @@ export function answer(question: string, context: ShopContext): Reply {
     : "I found " +
       choices.length +
       " designs" +
-      (budget ? " within ₹" + max.toLocaleString("en-IN") : "") +
+      (budget ? " " + budget.label : "") +
       ". " +
       (choices.length > 3 ? "Here are three to start with." : "");
   return {
     text: text.trim(),
     source: "/",
     picks: choices.slice(0, 3).map((p) => p.id),
+    more: choices.slice(3).map((p) => p.id),
+    requestLimit: budget || ordinal || (specific && !product) ? limit : undefined,
     next: one
       ? ["Can I customise it?", "Delivery time", "Care instructions"]
-      : ["Custom order", "Gift wrapping"],
+      : [...(choices.length > 3 ? ["Show more"] : []), "Custom order", "Gift wrapping"],
   };
 }

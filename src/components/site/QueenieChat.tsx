@@ -14,7 +14,7 @@ import { useProducts } from "@/lib/cms-products";
 import { getProductPricing } from "@/lib/product-display";
 import type { Reply } from "@/lib/queenie";
 import { Queenie, StitchIcon } from "./Atelier";
-import { GuideSteps } from "./Discovery";
+import { GuideSteps } from "./GiftStudio";
 
 const OpenChat = createContext<(button: HTMLButtonElement) => void>(() => {});
 type Turn = { question: string; reply: Reply; label: string; key: number };
@@ -43,7 +43,7 @@ export function ChatLauncher() {
 
 export function QueenieHost({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [guide, setGuide] = useState(false);
+  const [guide, setGuide] = useState<Reply | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -55,10 +55,14 @@ export function QueenieHost({ children }: { children: ReactNode }) {
   const { products, loading, error, refreshProducts } = useProducts();
   const viewed = products.find((p) => path === "/product/" + encodeURIComponent(p.id));
   const recent = turns.at(-1)?.reply;
-  const lastPick = turns
+  const lastResults = turns
     .slice()
     .reverse()
-    .find((t) => t.reply.picks?.length === 1)?.reply.picks?.[0];
+    .find((t) => t.reply.picks?.length)?.reply;
+  const lastPick = lastResults?.picks?.length === 1 ? lastResults.picks[0] : undefined;
+  const inspiration = guide?.designId
+    ? products.find((p) => p.isActive && p.id === guide.designId)
+    : undefined;
   const prompts =
     recent?.next ||
     (viewed
@@ -70,7 +74,20 @@ export function QueenieHost({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!open || guide) return;
     const frame = requestAnimationFrame(() => {
-      if (log.current) log.current.scrollTop = turns.length || busy ? log.current.scrollHeight : 0;
+      const list = log.current;
+      if (!list) return;
+      const latest = list.querySelectorAll<HTMLElement>(".queen-exchange").item(turns.length - 1);
+      list.scrollTop = busy
+        ? list.scrollHeight
+        : latest
+          ? Math.min(
+              list.scrollHeight,
+              latest.getBoundingClientRect().top -
+                list.getBoundingClientRect().top +
+                list.scrollTop -
+                10,
+            )
+          : 0;
     });
     return () => cancelAnimationFrame(frame);
   }, [open, guide, turns, busy]);
@@ -97,6 +114,9 @@ export function QueenieHost({ children }: { children: ReactNode }) {
       const reply = answer(question, {
         products,
         focus: viewed?.id ?? lastPick,
+        previous: lastResults?.picks,
+        more: lastResults?.more,
+        limit: recent?.requestLimit,
         unavailable: !!error || (loading && !products.length),
       });
       const turn = {
@@ -129,7 +149,7 @@ export function QueenieHost({ children }: { children: ReactNode }) {
     <OpenChat.Provider
       value={(button) => {
         opener.current = button;
-        setGuide(false);
+        setGuide(null);
         setOpen(true);
       }}
     >
@@ -140,7 +160,7 @@ export function QueenieHost({ children }: { children: ReactNode }) {
           onEscapeKeyDown={(e) => {
             if (guide) {
               e.preventDefault();
-              setGuide(false);
+              setGuide(null);
             }
           }}
           onOpenAutoFocus={(e) => {
@@ -158,12 +178,25 @@ export function QueenieHost({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 className="flex w-fit items-center gap-2 min-h-11 font-bold"
-                onClick={() => setGuide(false)}
+                onClick={() => setGuide(null)}
               >
                 <ArrowLeft size={16} />
                 Back to chat
               </button>
-              <GuideSteps close={() => setOpen(false)} example={undefined} />
+              <GuideSteps
+                close={() => setOpen(false)}
+                limit={guide.requestLimit}
+                category={guide.category}
+                example={
+                  inspiration && inspiration.type !== "misc"
+                    ? {
+                        name: inspiration.name,
+                        type: inspiration.type,
+                        image: inspiration.images[0] ?? "",
+                      }
+                    : undefined
+                }
+              />
             </>
           ) : (
             <>
@@ -229,9 +262,9 @@ export function QueenieHost({ children }: { children: ReactNode }) {
                       })}
                       <div className="queen-references">
                         {reply.custom && (
-                          <button type="button" onClick={() => setGuide(true)}>
+                          <button type="button" onClick={() => setGuide(reply)}>
                             <StitchIcon name="yarn" />
-                            Start a request
+                            {reply.designId ? "Personalise this design" : "Start a request"}
                           </button>
                         )}
                         {reply.retry && (
@@ -277,6 +310,15 @@ export function QueenieHost({ children }: { children: ReactNode }) {
                         <ArrowRight size={16} />
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      className="open-studio"
+                      onClick={() => setGuide({ text: "", source: "/", designId: viewed?.id })}
+                    >
+                      <StitchIcon name="bow" size={27} />
+                      {viewed ? "Personalise this design" : "Open gift studio"}
+                      <ArrowRight size={16} />
+                    </button>
                   </div>
                 )}
                 {!!turns.length && !busy && (
