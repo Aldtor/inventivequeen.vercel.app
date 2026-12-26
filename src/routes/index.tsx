@@ -1,16 +1,7 @@
+import { Charm, StitchIcon } from "@/components/site/Atelier";
 import { Link, createFileRoute, useHydrated } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Heart,
-  Sparkles,
-  Star,
-  Truck,
-  Gift,
-  Scissors,
-  Instagram,
-} from "lucide-react";
-import { SiteLayout } from "@/components/site/SiteLayout";
+import { ArrowRight, ArrowUpRight, Star, Instagram } from "lucide-react";
+import { SiteLayout, OrderCta } from "@/components/site/SiteLayout";
 import { SaveDesign } from "@/components/site/SavedDesigns";
 import teddyPoster from "@/assets/videos/teddy-1.webp";
 import bookmarkPoster from "@/assets/videos/bookmark.webp";
@@ -78,7 +69,7 @@ function Hero() {
       </div>
       <div className="hero-copy">
         <p className="kicker">
-          <Heart size={16} fill="currentColor" /> Handmade in India
+          <StitchIcon name="heart" filled size={18} /> Handmade in India
         </p>
         <h1 id="hero-title">
           Little stitches,
@@ -107,7 +98,7 @@ function Hero() {
           </a>
           <QueenieGuide>
             <button className="pill frost">
-              <Sparkles /> Custom order
+              <StitchIcon name="yarn" /> Custom order
             </button>
           </QueenieGuide>
         </div>
@@ -158,19 +149,19 @@ function Home() {
       </section>
       <div className="benefits">
         <span>
-          <Scissors />
+          <Charm name="yarn" />
           Hand-stitched to order
         </span>
         <span>
-          <Heart />
+          <Charm name="love" />
           Personalised for you
         </span>
         <span>
-          <Gift />
+          <Charm name="gift" />
           Gift wrapping
         </span>
         <span>
-          <Truck />
+          <Charm name="delivery" />
           Pan-India delivery
         </span>
       </div>
@@ -237,7 +228,9 @@ function Home() {
       )}
       <section className="home-section studio">
         <div>
-          <p className="kicker">Behind the scenes</p>
+          <p className="kicker">
+            <StitchIcon name="yarn" /> Behind the scenes
+          </p>
           <h2>Made one stitch at a time</h2>
           <p>
             Take a closer look at a peacock bookmark and a little teddy bear from my crochet table.
@@ -292,6 +285,10 @@ function Home() {
           </div>
         </section>
       )}
+      <OrderCta
+        title="Have a design in mind?"
+        text="Tell Queenie who it’s for and what makes them special. She’ll help you write a custom request."
+      />
     </SiteLayout>
   );
 }

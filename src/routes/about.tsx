@@ -1,5 +1,6 @@
+import { Charm, StitchIcon } from "@/components/site/Atelier";
 import { createFileRoute } from "@tanstack/react-router";
-import { Heart, Palette, Sparkles, Truck } from "lucide-react";
+import { Heart } from "lucide-react";
 
 import { SiteLayout, PageHeader, OrderCta } from "@/components/site/SiteLayout";
 import dolls from "@/assets/dolls.jpg";
@@ -29,33 +30,33 @@ export const Route = createFileRoute("/about")({
 
 const VALUES = [
   {
-    icon: Palette,
+    icon: "yarn",
     title: "Fully Custom",
     text: "Every piece starts with your reference photo, colour preference and little details that make it yours.",
   },
   {
-    icon: Heart,
+    icon: "love",
     title: "Made with Care",
     text: "Stitch by stitch, using soft plush and milk cotton yarn for a huggable finish.",
   },
   {
-    icon: Sparkles,
+    icon: "gift",
     title: "Unique Keepsakes",
     text: "No two orders are exactly alike — each doll, plushie and bouquet is a one-of-a-kind gift.",
   },
   {
-    icon: Truck,
+    icon: "delivery",
     title: "Shipped Nationwide",
     text: "Carefully packed and sent across the country so your order arrives safe and sound.",
   },
-];
+] as const;
 
 function AboutPage() {
   return (
     <SiteLayout>
       <PageHeader
         eyebrow="Behind the stitches"
-        icon={<Heart className="size-3.5 text-rose-500 fill-rose-300" />}
+        icon={<StitchIcon name="heart" filled size={21} />}
         title="Hi, I'm the Inventive Queen"
         description="I turn yarn into tiny companions and everlasting bouquets — each one handmade to order."
       />
@@ -104,9 +105,7 @@ function AboutPage() {
           <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {VALUES.map((item) => (
               <div key={item.title} className="liquid-glass hover-lift p-6">
-                <span className="clay-primary inline-flex size-11 items-center justify-center rounded-2xl text-primary-foreground">
-                  <item.icon className="size-5" />
-                </span>
+                <Charm name={item.icon} />
                 <h3 className="mt-4 font-display text-lg font-bold">{item.title}</h3>
                 <p className="mt-2 text-sm text-muted-foreground">{item.text}</p>
               </div>

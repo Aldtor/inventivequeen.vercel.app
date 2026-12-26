@@ -1,5 +1,6 @@
+import { StitchIcon } from "@/components/site/Atelier";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Heart, Instagram, Sparkles } from "lucide-react";
+import { Instagram, Sparkles } from "lucide-react";
 
 import {
   INSTAGRAM_URL,
@@ -58,7 +59,7 @@ function CharactersPage() {
     <SiteLayout>
       <PageHeader
         eyebrow="Custom Plushies & Mascots"
-        icon={<Heart className="size-3.5 text-rose-500 fill-rose-200" />}
+        icon={<StitchIcon name={type ?? "plushie"} size={26} />}
         title={type === "keychain" ? "Crochet keychains" : "Characters & plushies"}
         description={
           type === "keychain"
@@ -71,10 +72,10 @@ function CharactersPage() {
           All
         </Link>
         <Link to="/characters" search={{ type: "plushie" }} activeOptions={{ exact: true }}>
-          Plushies
+          <StitchIcon name="plushie" size={18} /> Plushies
         </Link>
         <Link to="/characters" search={{ type: "keychain" }} activeOptions={{ exact: true }}>
-          Keychains
+          <StitchIcon name="keychain" size={18} /> Keychains
         </Link>
       </nav>
       {loading || error ? (

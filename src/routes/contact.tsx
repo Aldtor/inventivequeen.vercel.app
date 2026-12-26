@@ -1,3 +1,4 @@
+import { StitchIcon } from "@/components/site/Atelier";
 import { createFileRoute } from "@tanstack/react-router";
 import { Instagram, Mail, MapPin, CheckCircle2, Sparkles, Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -115,6 +116,7 @@ function ContactPage() {
     <SiteLayout>
       <PageHeader
         eyebrow="Contact"
+        icon={<StitchIcon name="letter" size={24} />}
         title="Let's make something together"
         description="Tell me about the gift you have in mind, or ask a question about your order."
       />

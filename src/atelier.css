@@ -1,0 +1,356 @@
+/* A small set of stitched marks for controls, with colours that follow their surface. */
+.stitch-icon {
+  --lilac-thread: #dfc9f8;
+  --rose-thread: #ffbbcf;
+  --blush-thread: #e695a1;
+  --cream-thread: #fff4e9;
+  --gold-thread: #ffe09e;
+  --leaf-thread: #bcd8b0;
+  --glass-thread: #fff8;
+  flex: none;
+  vertical-align: middle;
+}
+.stitch-icon[data-filled] {
+  --heart-fill: currentColor;
+  --stitch-line: #fff3eb;
+}
+:is(.violet, .clay-primary, [aria-current="page"], [aria-pressed="true"])
+  .stitch-icon:not([data-filled]) {
+  --lilac-thread: transparent;
+  --rose-thread: transparent;
+  --gold-thread: transparent;
+  --cream-thread: transparent;
+  --leaf-thread: transparent;
+  --blush-thread: currentColor;
+}
+.shop-actions .stitch-icon {
+  height: auto;
+}
+.shop-dropdown [role="menuitem"] > .stitch-icon {
+  color: #633f75;
+  width: 25px;
+  height: 25px;
+  margin-right: 4px;
+}
+.shop-dropdown [role="menuitem"] {
+  min-height: 44px;
+  padding-block: 8px;
+}
+.shop-dropdown [role="menuitem"] > svg:not(.stitch-icon) {
+  margin-inline: 4px 9px;
+}
+.filter-row .stitch-icon {
+  margin-right: 6px;
+}
+.design-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.design-filters > button {
+  justify-content: center;
+  min-height: 44px;
+  padding: 7px 4px;
+}
+.page-intro .kicker .stitch-icon,
+.kicker .stitch-icon:not([data-filled]) {
+  color: #70418e;
+}
+.hero-actions .stitch-icon {
+  color: #653f7d;
+}
+/* The four charms share one transparent 2x2 image. */
+.crochet-charm,
+.queenie {
+  display: block;
+  pointer-events: none;
+  flex: none;
+  width: var(--art-size);
+  height: var(--art-size);
+  background-repeat: no-repeat;
+  background-size: 200% 200%;
+}
+.crochet-charm {
+  --art-size: 58px;
+  background-image: url("./assets/atelier/charms.webp");
+  filter: drop-shadow(0 3px 2px #7529581c);
+}
+[data-charm="love"] {
+  background-position: 100% 0;
+}
+[data-charm="gift"] {
+  background-position: 0 100%;
+}
+[data-charm="delivery"] {
+  background-position: 100% 100%;
+}
+.error-code .crochet-charm {
+  --art-size: clamp(72px, 13vw, 126px);
+}
+.benefits {
+  position: relative;
+  padding-block: 22px;
+  background: linear-gradient(105deg, #f2ebfc, #fff0f4 53%, #f3ebfc);
+}
+.benefits::before,
+.queenie-invite::before {
+  content: "";
+  position: absolute;
+  inset: 7px 0;
+  pointer-events: none;
+  border-block: 1.5px dashed #ac75b85c;
+}
+.benefits .crochet-charm {
+  --art-size: clamp(44px, 4.8vw, 70px);
+}
+/* Queenie is a 2x2 sheet. Use a soft edge so the yarn shadows blend into each card. */
+.queenie {
+  --art-size: 110px;
+  background-image: url("./assets/atelier/queenie.webp");
+  background-position: -5% 0;
+  mask-image: radial-gradient(ellipse 49% 66% at center, #000 68%, transparent 100%);
+}
+.queenie[data-pose="love"] {
+  background-position: 95% 0;
+}
+.queenie[data-pose="make"] {
+  background-position: -5% 100%;
+}
+.queenie[data-pose="gift"] {
+  background-position: 96% 100%;
+}
+.queenie-title,
+.guide-intro {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.queenie-title .queenie {
+  --art-size: 64px;
+}
+.guide-intro {
+  width: 100%;
+  padding-right: 18px;
+  gap: clamp(6px, 1vw, 14px);
+}
+.guide-intro .queenie {
+  --art-size: clamp(78px, 12vw, 106px);
+}
+.guide-intro p {
+  font-size: 15px;
+  line-height: 1.45;
+  margin-top: 4px;
+  color: #685273;
+}
+.cms-help .queenie {
+  --art-size: 44px;
+}
+.queenie-scene {
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding: 14px 0;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at center, #fffbf6 6%, transparent 68%),
+    linear-gradient(110deg, #efe3fc, #fff0ee 54%, #f5dff0);
+}
+.queenie-scene .queenie {
+  --art-size: clamp(116px, 23dvh, 188px);
+}
+.queenie-scene > svg:first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: #c59dcc;
+  z-index: -1;
+}
+.queenie-scene .stitch-icon {
+  position: absolute;
+  color: #8d5584;
+}
+.queenie-scene [data-mark="heart"] {
+  right: 17%;
+  top: 23%;
+  rotate: 14deg;
+  color: #c85f93;
+}
+.queenie-scene [data-mark="bouquet"] {
+  left: 16%;
+  bottom: 18%;
+  rotate: -20deg;
+}
+.basket-help .queenie-scene {
+  border-radius: 20px;
+}
+.basket-help .queenie {
+  --art-size: 110px;
+}
+.queenie-invite {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  padding: 38px 32px;
+  border-radius: 36px;
+  background:
+    radial-gradient(ellipse at 17% 48%, #fff9f3, transparent 38%),
+    linear-gradient(115deg, #f6ddec, #ffeff2 52%, #ebdffa);
+}
+.queenie-invite::before {
+  inset: 8px;
+  border: 1.5px dashed #b677b766;
+  border-radius: 29px;
+}
+.queenie-invite .queenie {
+  --art-size: clamp(168px, 21vw, 218px);
+}
+.queenie-invite h2 {
+  margin-top: 8px;
+  text-wrap: balance;
+}
+.queenie-invite p {
+  text-wrap: pretty;
+}
+.queenie-invite .pill {
+  font-size: 14px;
+  padding-inline: 20px;
+  min-height: 48px;
+}
+.shop-footer .brand {
+  font-size: 21px;
+  gap: 8px;
+  white-space: normal;
+  line-height: 1.1;
+}
+.shop-footer .brand svg {
+  width: 38px;
+}
+@media (max-width: 700px) {
+  .queenie-invite {
+    flex-direction: column;
+    gap: 14px;
+    padding: 26px 20px;
+  }
+  .queenie-invite .queenie {
+    --art-size: 140px;
+  }
+  .benefits .crochet-charm {
+    --art-size: clamp(39px, 11vw, 55px);
+  }
+  .benefits > span {
+    line-height: 1.4;
+  }
+  .guide-intro .queenie {
+    --art-size: 76px;
+  }
+  .guide-intro p {
+    font-size: 14px;
+  }
+}
+@media (max-width: 480px) {
+  .guide-details .pill {
+    padding-inline: 10px;
+    font-size: 13px;
+    gap: 6px;
+    flex-grow: 1;
+  }
+  .design-filters > button {
+    font-size: 12.5px;
+  }
+  .design-filters .stitch-icon {
+    margin-right: 4px;
+  }
+  .guide-intro {
+    padding-right: 16px;
+  }
+  .shop-dialog .guide-intro h2 {
+    font-size: 22px;
+    padding-right: 14px;
+  }
+  .queenie-title .queenie {
+    --art-size: 52px;
+  }
+  .shop-dialog .queenie-title {
+    font-size: 22px;
+    gap: 8px;
+  }
+  .queenie-scene [data-mark="bouquet"] {
+    left: 7%;
+  }
+  .queenie-scene [data-mark="heart"] {
+    right: 9%;
+  }
+}
+@media (max-width: 360px) {
+  .design-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .guide-intro .queenie {
+    --art-size: 58px;
+  }
+  .guide-intro p {
+    font-size: 13px;
+  }
+  .shop-dialog .guide-intro h2 {
+    font-size: 20px;
+  }
+  .benefits > span {
+    gap: 5px;
+  }
+}
+@media (max-height: 540px) {
+  .guide-intro .queenie,
+  .queenie-title .queenie {
+    --art-size: 48px;
+  }
+  .guide-intro {
+    padding-right: 32px;
+  }
+  .guide-intro p {
+    font-size: 13px;
+    margin-top: 1px;
+  }
+  .design-filters {
+    display: flex;
+  }
+  .design-filters > button {
+    padding-inline: 9px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shop-actions .stitch-icon,
+  .shop-dropdown .stitch-icon,
+  .crochet-charm,
+  .cms-help .queenie {
+    transition: transform 300ms var(--ease);
+  }
+  .shop-actions button:hover .stitch-icon,
+  .shop-dropdown [role="menuitem"]:focus .stitch-icon,
+  .cms-help:hover .queenie {
+    transform: rotate(-9deg);
+  }
+  .benefits > span:hover .crochet-charm {
+    transform: translateY(-3px) rotate(-7deg);
+  }
+  .pill:hover .stitch-icon {
+    transform: rotate(-14deg);
+  }
+  .guide-intro .queenie,
+  .queenie-title .queenie {
+    animation: pop-in 0.4s var(--ease);
+  }
+}
+@media (forced-colors: active) {
+  .stitch-icon {
+    fill: none;
+    stroke: currentColor;
+  }
+  .stitch-icon[data-filled] path:first-child {
+    fill: currentColor;
+  }
+}

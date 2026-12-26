@@ -1,5 +1,6 @@
+import { Queenie, StitchIcon } from "@/components/site/Atelier";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Check, Copy, Instagram, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Copy, Instagram, X } from "lucide-react";
 import { useState, type ReactElement } from "react";
 
 import {
@@ -15,7 +16,6 @@ import { getProductPricing } from "@/lib/product-display";
 import { parsePrice } from "@/lib/cart";
 import type { ProductType } from "@/lib/products";
 import { collections, INSTAGRAM_URL, examples, type DesignExample } from "@/lib/collections";
-import queenie from "@/assets/queenie.webp";
 import logo from "@/assets/logo.png";
 
 const filters: Record<ProductType | "all", string> = {
@@ -74,7 +74,7 @@ function Results({ close }: { close: () => void }) {
   return (
     <>
       <div className="search-input">
-        <Search size={19} />
+        <StitchIcon name="search" size={19} />
         <input
           type="text"
           value={query}
@@ -88,9 +88,10 @@ function Results({ close }: { close: () => void }) {
           </button>
         )}
       </div>
-      <div className="filter-row">
+      <div className="filter-row design-filters">
         {(Object.keys(filters) as (keyof typeof filters)[]).map((type) => (
           <button key={type} aria-pressed={category === type} onClick={() => setCategory(type)}>
+            <StitchIcon name={type} size={18} />
             {filters[type]}
           </button>
         ))}
@@ -152,6 +153,7 @@ function Results({ close }: { close: () => void }) {
         ))}
         {!ideas.length && !matches.length && (
           <div className="space-y-3 py-6 text-center">
+            <Queenie pose="make" className="mx-auto" />
             {products.length || showExamples ? (
               <>
                 <p>No matching designs yet.</p>
@@ -190,9 +192,6 @@ export function QueenieGuide({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="shop-dialog guide-dialog">
-        <img className="guide-portrait" src={queenie} alt="Queenie the crochet bunny" />
-        <DialogTitle>Hi, I’m Queenie!</DialogTitle>
-        <DialogDescription>I’ll help you start a custom order.</DialogDescription>
         <GuideSteps example={example} close={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
@@ -206,9 +205,27 @@ function GuideSteps({ close, example }: { close: () => void; example: DesignExam
   );
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
+  const intro = (
+    <header className="guide-intro">
+      <Queenie pose={copied ? "gift" : choice ? "make" : "wave"} />
+      <div>
+        <DialogTitle>
+          {copied ? "Request copied!" : choice ? "Your design" : "Hi, I’m Queenie!"}
+        </DialogTitle>
+        <DialogDescription aria-live="polite">
+          {copied
+            ? "Paste it into an Instagram message to send it."
+            : choice
+              ? "Let’s add the details."
+              : "I’ll help you start a custom order."}
+        </DialogDescription>
+      </div>
+    </header>
+  );
   if (!choice)
     return (
       <>
+        {intro}
         <p className="font-semibold">What would you like made?</p>
         <div className="guide-grid">
           {collections.map((c) => (
@@ -235,61 +252,72 @@ function GuideSteps({ close, example }: { close: () => void; example: DesignExam
       setCopied(true);
       setFailed(false);
     } catch {
+      setCopied(false);
       setFailed(true);
     }
   }
   return (
-    <div className="guide-details space-y-3 text-left">
-      <button
-        className="inline-flex items-center gap-2 font-bold"
-        onClick={() => {
-          setChoice(undefined);
-          setDetails("");
-          setFailed(false);
-          setCopied(false);
-        }}
-      >
-        <ArrowLeft size={16} /> {choice.title}
-      </button>
-      <p>{choice.tip}</p>
-      <textarea
-        aria-label="Custom design details"
-        placeholder="Describe your idea…"
-        maxLength={700}
-        rows={3}
-        value={details}
-        onChange={(e) => {
-          setDetails(e.target.value);
-          setCopied(false);
-        }}
-      />
-      <p>Copy your request, then paste it into an Instagram message with your reference photo.</p>
-      {failed && (
-        <textarea
-          readOnly
-          aria-label="Select and copy this request"
-          onFocus={(e) => e.target.select()}
-          value={message}
-        />
-      )}
-      <div className="flex flex-wrap gap-2">
-        <button className="pill frost" onClick={copy}>
-          {copied ? <Check /> : <Copy />}
-          {copied ? "Copied" : "Copy request"}
+    <>
+      {intro}
+      <div className="guide-details space-y-3 text-left">
+        <button
+          className="inline-flex items-center gap-2 font-bold"
+          onClick={() => {
+            setChoice(undefined);
+            setDetails("");
+            setFailed(false);
+            setCopied(false);
+          }}
+        >
+          <ArrowLeft size={16} /> {choice.title}
         </button>
-        <a className="pill violet" href={INSTAGRAM_URL} target="_blank" rel="noreferrer">
-          <Instagram /> Instagram
-        </a>
+        <p>{choice.tip}</p>
+        <textarea
+          aria-label="Custom design details"
+          placeholder="Describe your idea…"
+          maxLength={700}
+          rows={3}
+          value={details}
+          onChange={(e) => {
+            setDetails(e.target.value);
+            setCopied(false);
+            setFailed(false);
+          }}
+        />
+        <p>
+          {copied
+            ? "Remember to attach your reference photo."
+            : failed
+              ? "Select the text below and copy it into an Instagram message."
+              : "Copy your request, then send it on Instagram with your reference photo."}
+        </p>
+        {failed && (
+          <textarea
+            readOnly
+            aria-label="Select and copy this request"
+            onFocus={(e) => e.target.select()}
+            value={message}
+          />
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button className="pill frost" onClick={copy}>
+            {copied ? <Check /> : <Copy />}
+            {copied ? "Copied" : "Copy request"}
+          </button>
+          <a className="pill violet" href={INSTAGRAM_URL} target="_blank" rel="noreferrer">
+            <Instagram /> Instagram
+          </a>
+        </div>
+        <Link
+          to={choice.to}
+          search={choice.to === "/characters" ? { type: choice.type } : {}}
+          onClick={close}
+          className="inline-flex items-center gap-2 font-semibold"
+        >
+          Browse {choice.title.toLowerCase()} <ArrowRight size={16} />
+        </Link>
       </div>
-      <Link
-        to={choice.to}
-        search={choice.to === "/characters" ? { type: choice.type } : {}}
-        onClick={close}
-        className="inline-flex items-center gap-2 font-semibold"
-      >
-        Browse {choice.title.toLowerCase()} <ArrowRight size={16} />
-      </Link>
-    </div>
+    </>
   );
 }
 

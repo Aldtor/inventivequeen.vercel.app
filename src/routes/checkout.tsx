@@ -1,3 +1,4 @@
+import { Queenie, QueenieScene } from "@/components/site/Atelier";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
@@ -10,7 +11,6 @@ import {
   Phone,
   Plus,
   ShieldCheck,
-  ShoppingBag,
   Sparkles,
   Tag,
   Trash2,
@@ -31,7 +31,6 @@ import {
 import { useCheckoutStatus } from "@/lib/checkout-status";
 import { useProducts } from "@/lib/cms-products";
 import { RequestMessage } from "@/components/site/RequestMessage";
-import queenie from "@/assets/queenie.webp";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { useCoupons, type Coupon } from "@/lib/cms-coupons";
@@ -472,9 +471,7 @@ function CheckoutPage() {
         {/* Empty basket warning */}
         {cart.length === 0 ? (
           <div className="liquid-glass mx-auto max-w-lg rounded-3xl p-8 sm:p-12 text-center my-12">
-            <div className="inline-flex size-16 items-center justify-center rounded-2xl bg-lilac/30 text-lilac-deep mb-4">
-              <ShoppingBag className="size-8" />
-            </div>
+            <Queenie pose="wave" className="mx-auto mb-4" />
             <h2 className="font-display text-2xl font-bold text-lilac-deep">
               Your Basket is Empty
             </h2>
@@ -523,7 +520,7 @@ function CheckoutPage() {
                 </div>
               ) : !ready ? (
                 <div className="basket-help frost">
-                  <img className="basket-mascot" alt="" src={queenie} />
+                  <QueenieScene pose="make" />
                   {(loading && available !== false) || available === null ? (
                     <p role="status">Checking prices and payment availability…</p>
                   ) : (

@@ -1,5 +1,5 @@
+import { Queenie, StitchIcon } from "@/components/site/Atelier";
 import { Link } from "@tanstack/react-router";
-import { Heart } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import {
@@ -73,7 +73,7 @@ export function SaveDesign({ design }: { design: Design }) {
       className="save-design frost"
       onClick={toggle}
     >
-      <Heart size={19} fill={active ? "currentColor" : "none"} />
+      <StitchIcon name="heart" size={20} filled={active} />
     </button>
   );
 }
@@ -99,12 +99,14 @@ export function SavedDesigns() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <button aria-label="Saved designs">
-          <Heart fill="currentColor" />
+          <StitchIcon name="heart" filled />
           <span>{saved.length}</span>
         </button>
       </DialogTrigger>
       <DialogContent className="shop-dialog saved-dialog">
-        <DialogTitle>Saved designs</DialogTitle>
+        <DialogTitle className="queenie-title">
+          <Queenie pose="love" /> Saved designs
+        </DialogTitle>
         <DialogDescription>
           {saved.length
             ? "Your favourites on this device. Tap a heart to remove a design."

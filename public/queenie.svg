@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <title>Queenie the crochet bunny</title>
+  <g stroke="#593459" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.4">
+    <path fill="#fff6ea" d="M9 17C-4-3 12-3 16 14h8C28-3 44-3 31 17c12 12 2 21-11 21S-3 29 9 17Z"/>
+    <path stroke="#f29aaf" stroke-width="3" d="m8 7 4 7M32 7l-4 7"/>
+    <path fill="#ffcf66" stroke-width="1.8" d="m13 8 4 2 3-5 3 5 4-2-2 7H15Z"/>
+    <path stroke-width="3.8" d="M13 24v1m14-1v1"/>
+    <path fill="none" stroke-width="1.9" d="M17 29q1 2 3 0 2 2 3 0m-3 0v-2"/>
+    <path stroke="#f298ac" stroke-width="3" d="M9 29h2m18 0h2"/>
+  </g>
+</svg>

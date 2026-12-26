@@ -500,13 +500,10 @@
   font-weight: 600;
   color: #593865;
 }
-.benefits span {
+.benefits > span {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.benefits svg {
-  color: #9255ad;
 }
 .studio {
   display: grid;
@@ -731,15 +728,6 @@ div:has(+ .shop-dialog)[data-state] {
 .guide-dialog > p {
   margin-top: -5px;
   font-size: 16px;
-}
-.guide-portrait {
-  height: 92px;
-  width: 92px;
-  flex: none;
-  border-radius: 50%;
-  object-fit: cover;
-  object-position: 84% 50%;
-  animation: pop-in 0.55s var(--ease);
 }
 .guide-grid {
   width: 100%;
@@ -1010,12 +998,8 @@ div:has(+ .shop-dialog)[data-state] {
     gap: 16px 10px;
     padding-block: 24px;
   }
-  .benefits span {
+  .benefits > span {
     gap: 8px;
-  }
-  .benefits svg {
-    width: 18px;
-    flex: none;
   }
   .studio {
     gap: 12px;

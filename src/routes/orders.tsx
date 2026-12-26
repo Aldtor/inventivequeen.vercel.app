@@ -1,3 +1,4 @@
+import { BasketIcon, Queenie } from "@/components/site/Atelier";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -12,7 +13,6 @@ import {
   Package,
   Phone,
   RefreshCw,
-  ShoppingBag,
   Sparkles,
   Trash2,
   Truck,
@@ -258,9 +258,7 @@ function OrdersPage() {
         {/* Empty Orders State */}
         {user && !loading && !loadError && orders.length === 0 && (
           <div className="liquid-glass mx-auto max-w-lg rounded-3xl p-8 sm:p-12 text-center my-10 shadow-xl border border-white/60">
-            <div className="inline-flex size-16 items-center justify-center rounded-2xl bg-lilac/30 text-lilac-deep mb-4">
-              <Package className="size-8" />
-            </div>
+            <Queenie pose="gift" className="mx-auto mb-4" />
             <h2 className="font-display text-2xl font-bold text-lilac-deep">No orders yet</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               You haven't placed any orders yet. Explore our amigurumi dolls, cute keychains, and
@@ -271,7 +269,7 @@ function OrdersPage() {
                 to="/dolls"
                 className="clay-primary liquid-btn inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-bold shadow-md"
               >
-                <ShoppingBag className="size-4" /> Start Shopping
+                <BasketIcon className="size-4" /> Start Shopping
               </Link>
             </div>
           </div>

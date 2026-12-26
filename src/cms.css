@@ -138,14 +138,6 @@
   border: 1px solid #fff;
   box-shadow: 0 3px 12px #4c2b7409;
 }
-.cms-help img {
-  width: 42px;
-  height: 42px;
-  object-fit: cover;
-  object-position: 84% 50%;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px #fff;
-}
 .cms-help svg {
   margin-left: auto;
 }
@@ -943,13 +935,7 @@
   overflow: hidden;
   border-radius: 32px;
 }
-.cms-access-card > img {
-  width: 100%;
-  height: clamp(132px, 29dvh, 220px);
-  object-fit: cover;
-  object-position: 85% 50%;
-}
-.cms-access-card > div {
+.cms-access-card > div:not(.queenie-scene) {
   padding: 26px clamp(19px, 4vw, 40px);
 }
 .cms-access-card h1 {

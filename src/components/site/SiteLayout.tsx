@@ -1,3 +1,4 @@
+import { BasketIcon, Queenie, StitchIcon } from "@/components/site/Atelier";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -8,10 +9,7 @@ import {
   LogOut,
   Mail,
   Menu,
-  Search,
-  ShoppingBag,
   Sparkles,
-  User,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -20,7 +18,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import logo from "@/assets/logo.png";
 import { addToCart, getCartCount, parsePrice } from "@/lib/cart";
 import { useAuth } from "@/lib/auth";
 import { useStoreSettings } from "@/lib/store-settings";
@@ -38,11 +35,11 @@ const MAIN_NAV = [
   { to: "/orders", label: "My orders" },
 ] as const;
 const MORE_NAV = [
-  { to: "/how-to-order", label: "How to order" },
-  { to: "/reviews", label: "Reviews" },
-  { to: "/about", label: "Our story" },
-  { to: "/faq", label: "FAQ" },
-  { to: "/contact", label: "Contact" },
+  { to: "/how-to-order", label: "How to order", mark: "yarn" },
+  { to: "/reviews", label: "Reviews", mark: "review" },
+  { to: "/about", label: "Our story", mark: "heart" },
+  { to: "/faq", label: "FAQ", mark: "help" },
+  { to: "/contact", label: "Contact", mark: "letter" },
 ] as const;
 const LEGAL_NAV = [
   { to: "/terms", label: "Terms & Conditions" },
@@ -109,19 +106,29 @@ function Header() {
     <>
       {user ? (
         <DropdownMenuItem asChild>
-          <Link to="/profile">My profile</Link>
+          <Link to="/profile">
+            <StitchIcon name="profile" />
+            My profile
+          </Link>
         </DropdownMenuItem>
       ) : (
         <DropdownMenuItem asChild>
-          <Link to="/login">Sign in</Link>
+          <Link to="/login">
+            <StitchIcon name="profile" />
+            Sign in
+          </Link>
         </DropdownMenuItem>
       )}
       <DropdownMenuItem asChild>
-        <Link to="/orders">My orders</Link>
+        <Link to="/orders">
+          <StitchIcon name="parcel" />
+          My orders
+        </Link>
       </DropdownMenuItem>
       {isAdmin && (
         <DropdownMenuItem asChild>
           <Link to="/admin" search={{ tab: "overview" }}>
+            <StitchIcon name="all" />
             Store dashboard
           </Link>
         </DropdownMenuItem>
@@ -137,7 +144,7 @@ function Header() {
   const shopLinks = collections.map((c) => (
     <DropdownMenuItem key={c.type} asChild>
       <Link to={c.to} search={c.to === "/characters" ? { type: c.type } : {}}>
-        <img src={c.image} alt="" className="size-9 rounded-xl object-cover" />
+        <StitchIcon name={c.type} size={26} />
         {c.title}
       </Link>
     </DropdownMenuItem>
@@ -177,11 +184,17 @@ function Header() {
             <DropdownMenuContent className="shop-dropdown frost" sideOffset={12}>
               {MORE_NAV.slice(2).map((item) => (
                 <DropdownMenuItem asChild key={item.to}>
-                  <Link to={item.to}>{item.label}</Link>
+                  <Link to={item.to}>
+                    <StitchIcon name={item.mark} />
+                    {item.label}
+                  </Link>
                 </DropdownMenuItem>
               ))}
               <DropdownMenuItem asChild>
-                <Link to="/orders">My orders</Link>
+                <Link to="/orders">
+                  <StitchIcon name="parcel" />
+                  My orders
+                </Link>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -189,13 +202,13 @@ function Header() {
         <div className="shop-actions">
           <ShopSearch>
             <button aria-label="Search shop">
-              <Search />
+              <StitchIcon name="search" />
             </button>
           </ShopSearch>
           <SavedDesigns />
           <DropdownMenu>
             <DropdownMenuTrigger className="account" aria-label="Account">
-              <User />
+              <StitchIcon name="profile" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="shop-dropdown frost" sideOffset={14}>
               {user && (
@@ -207,7 +220,7 @@ function Header() {
             </DropdownMenuContent>
           </DropdownMenu>
           <Link to="/checkout" aria-label={`Basket, ${cartCount} items`}>
-            <ShoppingBag />
+            <BasketIcon />
             {cartCount > 0 && <span key={cartCount}>{cartCount}</span>}
           </Link>
           <DropdownMenu>
@@ -223,7 +236,10 @@ function Header() {
               <hr />
               {MORE_NAV.map((item) => (
                 <DropdownMenuItem asChild key={item.to}>
-                  <Link to={item.to}>{item.label}</Link>
+                  <Link to={item.to}>
+                    <StitchIcon name={item.mark} />
+                    {item.label}
+                  </Link>
                 </DropdownMenuItem>
               ))}
               <hr />
@@ -241,17 +257,7 @@ function Footer() {
       <div className="mx-auto grid max-w-6xl gap-x-4 gap-y-8 px-4 py-10 grid-cols-2 md:grid-cols-4 lg:grid-cols-5">
         <div className="col-span-2 md:col-span-4 lg:col-span-1">
           <div className="flex items-center gap-3">
-            <span className="clay-soft rounded-full p-1">
-              <img
-                src={logo}
-                alt="Inventive Queen logo"
-                width={48}
-                height={48}
-                loading="lazy"
-                className="size-12 rounded-full object-cover"
-              />
-            </span>
-            <span className="shop-serif text-lg font-bold">Inventive Queen</span>
+            <Brand />
           </div>
           <p className="mt-4 max-w-xs text-sm text-muted-foreground">
             Handmade crochet dolls, plushies and flowers that never wilt — every piece made to
@@ -317,7 +323,7 @@ function Footer() {
               <a href="mailto:hello@inventivequeen.com">hello@inventivequeen.com</a>
             </li>
             <li className="inline-flex items-center gap-2">
-              <Sparkles className="size-4" /> Ships nationwide
+              <StitchIcon name="parcel" size={17} /> Ships nationwide
             </li>
           </ul>
         </div>
@@ -509,7 +515,7 @@ export function PriceCard({
               </span>
             ) : (
               <span className="inline-flex items-center justify-center gap-1">
-                <ShoppingBag className="size-3.5 shrink-0" />
+                <BasketIcon className="size-3.5 shrink-0" />
                 <span>+ Basket</span>
               </span>
             )}
@@ -523,18 +529,24 @@ export function PriceCard({
 export function OrderCta({ title, text }: { title: string; text: string }) {
   return (
     <section className="mx-auto mt-20 max-w-3xl px-4 text-center">
-      <div className="rounded-4xl bg-secondary/60 px-5 py-12">
-        <h2 className="shop-serif text-3xl">{title}</h2>
-        <p className="mt-3 text-muted-foreground">{text}</p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <QueenieGuide>
-            <button className="pill violet">
-              <Sparkles /> Custom order
-            </button>
-          </QueenieGuide>
-          <Link to="/how-to-order" className="pill frost">
-            How to order <ArrowRight />
-          </Link>
+      <div className="queenie-invite">
+        <Queenie pose="make" />
+        <div>
+          <p className="kicker">
+            <StitchIcon name="plushie" /> Queenie’s corner
+          </p>
+          <h2 className="shop-serif text-3xl">{title}</h2>
+          <p className="mt-3 text-muted-foreground">{text}</p>
+          <div className="mt-7 flex flex-wrap justify-center gap-3">
+            <QueenieGuide>
+              <button className="pill violet">
+                <StitchIcon name="yarn" /> Ask Queenie
+              </button>
+            </QueenieGuide>
+            <Link to="/how-to-order" className="pill frost">
+              How to order <ArrowRight />
+            </Link>
+          </div>
         </div>
       </div>
     </section>

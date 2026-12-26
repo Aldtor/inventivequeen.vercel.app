@@ -1,3 +1,4 @@
+import { Queenie, BasketIcon } from "@/components/site/Atelier";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -11,7 +12,6 @@ import {
   Package,
   RefreshCw,
   Search,
-  ShoppingBag,
 } from "lucide-react";
 import {
   Command,
@@ -27,7 +27,6 @@ import { Brand } from "@/components/site/SiteLayout";
 import { useAuth } from "@/lib/auth";
 import { useProducts } from "@/lib/cms-products";
 import type { DbOrder } from "@/lib/supabase";
-import queenie from "@/assets/queenie.webp";
 
 import { sections, type AdminTab, type OpenSection } from "./sections";
 
@@ -100,7 +99,7 @@ export function AdminShell({
       </nav>
       <div className="cms-nav-end">
         <button className="cms-help" onClick={() => setPanel("guide")}>
-          <img src={queenie} alt="" />
+          <Queenie pose="wave" />
           <span>
             Queenie’s guide<small>Shop admin tips</small>
           </span>
@@ -225,7 +224,7 @@ export function AdminShell({
                           value={"order" + o.id}
                           onSelect={() => go("orders", o.id)}
                         >
-                          <ShoppingBag />
+                          <BasketIcon />
                           {o.order_number} · {o.customer_name}
                         </CommandItem>
                       ))}
@@ -258,7 +257,9 @@ export function AdminShell({
         }}
       >
         <DialogContent className="shop-dialog cms-guide">
-          <DialogTitle>Queenie’s guide</DialogTitle>
+          <DialogTitle className="queenie-title">
+            <Queenie pose="make" /> Queenie’s guide
+          </DialogTitle>
           <DialogDescription>Choose a task to jump to the right section.</DialogDescription>
           {(
             [

@@ -1,3 +1,4 @@
+import { StitchIcon } from "@/components/site/Atelier";
 import { createFileRoute } from "@tanstack/react-router";
 import { Crown, Instagram, Sparkles } from "lucide-react";
 
@@ -53,7 +54,7 @@ function DollsPage() {
     <SiteLayout>
       <PageHeader
         eyebrow="Made to order"
-        icon={<Crown className="size-3.5 text-amber-500 fill-amber-300" />}
+        icon={<StitchIcon name={"doll"} size={26} />}
         title="Crochet dolls"
         description="Choose a doll and personalise the hair, outfit and colours. Ask me for a quote for intricate details."
       />

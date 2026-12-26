@@ -1,3 +1,4 @@
+import { StitchIcon } from "@/components/site/Atelier";
 import { createFileRoute } from "@tanstack/react-router";
 import { Flower2, Instagram, Sparkles } from "lucide-react";
 
@@ -53,7 +54,7 @@ function FlowersPage() {
     <SiteLayout>
       <PageHeader
         eyebrow="Everlasting Floral Collection"
-        icon={<Flower2 className="size-3.5 text-pink-500 fill-pink-200" />}
+        icon={<StitchIcon name={"bouquet"} size={26} />}
         title="Crochet flowers"
         description="All prices include basic wrapping and ribbon. Want a flower that isn't listed? Send a photo and I'll see if I can make it."
       />

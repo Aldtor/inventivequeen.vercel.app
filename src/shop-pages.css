@@ -414,13 +414,6 @@
   font-weight: 600;
   line-height: 1.15;
 }
-.basket-mascot {
-  border-radius: 22px;
-  width: 100%;
-  aspect-ratio: 3;
-  object-fit: cover;
-  object-position: 80% 39%;
-}
 .basket-note {
   font-size: 14px;
   white-space: pre-line;
@@ -493,9 +486,6 @@
   .basket-row button {
     min-width: 40px;
     height: 42px;
-  }
-  .basket-help .basket-mascot {
-    aspect-ratio: 2.2;
   }
   .basket-help .request-message .pill,
   .saved-dialog .request-message .pill {

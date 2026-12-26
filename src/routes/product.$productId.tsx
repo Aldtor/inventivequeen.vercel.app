@@ -1,3 +1,4 @@
+import { BasketIcon } from "@/components/site/Atelier";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -20,7 +21,6 @@ import {
   Ruler,
   Share2,
   ShieldCheck,
-  ShoppingBag,
   Sparkles,
   Star,
   Truck,
@@ -718,7 +718,7 @@ function ProductDetailsPage() {
                       </>
                     ) : (
                       <>
-                        <ShoppingBag className="size-4" />
+                        <BasketIcon className="size-4" />
                         <span>Add to Basket</span>
                       </>
                     )}
@@ -1193,7 +1193,7 @@ function ProductDetailsPage() {
                 }`}
                 title="Add to Basket"
               >
-                {added ? <Check className="size-4" /> : <ShoppingBag className="size-4" />}
+                {added ? <Check className="size-4" /> : <BasketIcon className="size-4" />}
               </button>
 
               <button

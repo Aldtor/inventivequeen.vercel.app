@@ -1,3 +1,4 @@
+import { StitchIcon } from "@/components/site/Atelier";
 import { createFileRoute } from "@tanstack/react-router";
 
 import {
@@ -83,6 +84,7 @@ function FaqPage() {
     <SiteLayout>
       <PageHeader
         eyebrow="FAQ"
+        icon={<StitchIcon name="help" size={24} />}
         title="Questions & answers"
         description="Everything you need to know before ordering your custom crochet piece."
       />

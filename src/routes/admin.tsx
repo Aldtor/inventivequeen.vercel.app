@@ -1,3 +1,4 @@
+import { QueenieScene } from "@/components/site/Atelier";
 import { createFileRoute, Link, useNavigate, useSearch, useBlocker } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -42,7 +43,6 @@ import { AdminShell } from "@/components/admin/AdminSidebar";
 import { parseAdminTab, type AdminTab } from "@/components/admin/sections";
 import { Overview } from "@/components/admin/Overview";
 import { rupees } from "@/components/admin/metrics";
-import queenie from "@/assets/queenie.webp";
 import { PackingSlipModal } from "@/components/admin/PackingSlipModal";
 import { GiftNotePrintModal } from "@/components/admin/GiftNotePrintModal";
 import { OrderKanbanBoard } from "@/components/admin/OrderKanbanBoard";
@@ -356,7 +356,7 @@ function AdminPage() {
     return (
       <div className="cms-access">
         <div className="cms-access-card frost">
-          <img src={queenie} alt="Queenie, the shop mascot" />
+          <QueenieScene pose="wave" />
           <div>
             <p className="kicker">
               <Crown size={16} />

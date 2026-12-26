@@ -1,3 +1,4 @@
+import { StitchIcon } from "@/components/site/Atelier";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Star } from "lucide-react";
@@ -29,7 +30,7 @@ function ReviewsPage() {
     <SiteLayout>
       <PageHeader
         eyebrow="From the community"
-        icon={<Star className="size-3.5 text-amber-500 fill-amber-300" />}
+        icon={<StitchIcon name="review" size={24} />}
         title="Customer stories"
         description="What customers say about their handmade dolls, flowers and gifts."
       />
