@@ -86,6 +86,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "Inventive Queen makes custom crochet dolls, plushies and everlasting flowers, handmade to order.",
       },
       { name: "author", content: "Inventive Queen" },
+      { name: "google-site-verification", content: "prNZtys9kFaCZaTE1DrrugEEJnzuXtnK8OWvsEbJwjs" },
       { property: "og:site_name", content: "Inventive Queen" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
