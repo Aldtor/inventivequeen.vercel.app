@@ -199,7 +199,13 @@ export function QueenieGuide({
   );
 }
 
-function GuideSteps({ close, example }: { close: () => void; example: DesignExample | undefined }) {
+export function GuideSteps({
+  close,
+  example,
+}: {
+  close: () => void;
+  example: DesignExample | undefined;
+}) {
   const [choice, setChoice] = useState(collections.find((c) => c.type === example?.type));
   const [details, setDetails] = useState(
     example ? "I like the “" + example.name + "” design." : "",

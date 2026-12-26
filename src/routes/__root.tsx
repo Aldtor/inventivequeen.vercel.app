@@ -17,6 +17,7 @@ import { RoyalNotFoundContent } from "./404";
 import { SiteLayout } from "../components/site/SiteLayout";
 import { AuthProvider } from "../lib/auth";
 import { ProductsProvider } from "../lib/cms-products";
+import { QueenieHost } from "../components/site/QueenieChat";
 import { Toaster } from "../components/ui/sonner";
 
 function NotFoundComponent() {
@@ -131,7 +132,9 @@ function RootComponent() {
       <AuthProvider>
         <ProductsProvider initialRows={initialRows}>
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-          <Outlet />
+          <QueenieHost>
+            <Outlet />
+          </QueenieHost>
           <Toaster position="top-center" richColors closeButton />
         </ProductsProvider>
       </AuthProvider>

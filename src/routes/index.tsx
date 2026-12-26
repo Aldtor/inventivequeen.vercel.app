@@ -7,6 +7,7 @@ import teddyPoster from "@/assets/videos/teddy-1.webp";
 import bookmarkPoster from "@/assets/videos/bookmark.webp";
 import { examples, collections, INSTAGRAM_URL } from "@/lib/collections";
 import { ShopSearch, QueenieGuide } from "@/components/site/Discovery";
+import { AskQueenie } from "@/components/site/QueenieChat";
 import { useProducts } from "@/lib/cms-products";
 import { reveal } from "@/hooks/use-shop-motion";
 import { useReviews } from "@/lib/cms-reviews";
@@ -56,23 +57,21 @@ function Hero() {
           <i />
           <i />
         </div>
-        <QueenieGuide>
-          <button className="meet" aria-label="Meet Queenie, your custom order guide">
-            <span>Meet Queenie!</span>
-            <svg
-              viewBox="0 0 90 52"
-              aria-hidden="true"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path pathLength="1" d="M80 4Q76 32 53 23C29 12 57 -2 57 16Q58 43 6 39" />
-              <path pathLength="1" d="M17 29 5 39l12 10" />
-            </svg>
-          </button>
-        </QueenieGuide>
+        <AskQueenie className="meet" aria-label="Meet Queenie, your shop assistant">
+          <span>Meet Queenie!</span>
+          <svg
+            viewBox="0 0 90 52"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path pathLength="1" d="M80 4Q76 32 53 23C29 12 57 -2 57 16Q58 43 6 39" />
+            <path pathLength="1" d="M17 29 5 39l12 10" />
+          </svg>
+        </AskQueenie>
       </div>
       <div className="hero-copy">
         <p className="kicker">
@@ -217,6 +216,18 @@ function Home() {
         )}
         <div className="section-title">
           <h2>Shop by collection</h2>
+          <svg
+            className="collection-thread"
+            viewBox="0 0 400 48"
+            fill="none"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path
+              pathLength="1"
+              d="M3 29C53 3 106 44 147 27C186 11 131 0 155 25C166 37 185 35 200 41C194 34 172 22 179 11C184 3 195 7 200 16C205 5 218 4 222 12C229 24 208 34 200 41C222 36 246 22 268 18C319 7 349 44 397 19"
+            />
+          </svg>
           <ShopSearch>
             <button className="text-link">
               View all <ArrowRight size={18} />

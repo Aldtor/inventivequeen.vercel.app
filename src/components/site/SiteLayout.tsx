@@ -24,7 +24,8 @@ import { reveal, useShopMotion } from "@/hooks/use-shop-motion";
 import { SavedDesigns, SaveDesign } from "./SavedDesigns";
 import { CookieConsent } from "./CookieConsent";
 import { collections, INSTAGRAM_URL } from "@/lib/collections";
-import { ShopSearch, QueenieGuide } from "./Discovery";
+import { ShopSearch } from "./Discovery";
+import { AskQueenie, ChatLauncher } from "./QueenieChat";
 export { INSTAGRAM_URL };
 
 const MAIN_NAV = [
@@ -362,6 +363,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
         {children}
       </main>
       <Footer />
+      <ChatLauncher />
     </div>
   );
 }
@@ -545,11 +547,9 @@ export function OrderCta({ title, text }: { title: string; text: string }) {
           <h2 className="shop-serif text-3xl">{title}</h2>
           <p className="mt-3 text-muted-foreground">{text}</p>
           <div className="mt-7 flex flex-wrap justify-center gap-3">
-            <QueenieGuide>
-              <button className="pill violet">
-                <StitchIcon name="yarn" /> Ask Queenie
-              </button>
-            </QueenieGuide>
+            <AskQueenie className="pill violet">
+              <StitchIcon name="yarn" /> Ask Queenie
+            </AskQueenie>
             <Link to="/how-to-order" className="pill frost">
               How to order <ArrowRight />
             </Link>

@@ -40,6 +40,7 @@ export function useShopMotion() {
     const thread = shop?.querySelector<HTMLElement>(".scroll-thread");
     if (!shop || !thread) return;
     const hero = shop.querySelector<HTMLElement>(".shop-hero");
+    const flourish = shop.querySelector<SVGElement>(".collection-thread");
     const media = window.matchMedia(motionQuery);
     let frame = 0;
     let lastDepth = -1;
@@ -52,7 +53,18 @@ export function useShopMotion() {
       const y = Math.max(0, window.scrollY);
       const fraction = extent > 0 ? Math.min(1, y / extent) : 0;
       const depth = hero ? Math.min(1, y / Math.max(1, hero.offsetHeight)) : 0;
+      const draw = flourish
+        ? Math.max(
+            0,
+            Math.min(
+              1,
+              (window.innerHeight - flourish.getBoundingClientRect().top) /
+                (window.innerHeight * 0.34),
+            ),
+          )
+        : 0;
 
+      if (flourish) flourish.style.strokeDashoffset = String(1 - draw);
       thread.style.opacity = String(Math.min(1, y / 96));
       thread.style.setProperty("--unwind", (fraction - 1) * 100 + "%");
       thread.style.setProperty("--turn", fraction * 3 + "turn");
@@ -64,6 +76,24 @@ export function useShopMotion() {
     function schedule() {
       if (media.matches && !frame) frame = requestAnimationFrame(paint);
     }
+    let surface: HTMLElement | null = null;
+    function release() {
+      surface?.style.removeProperty("--lean-x");
+      surface?.style.removeProperty("--lean-y");
+      surface = null;
+    }
+    function follow(e: PointerEvent) {
+      if (!media.matches || e.pointerType !== "mouse" || !(e.target instanceof Element)) return;
+      const next = e.target.closest<HTMLElement>(".collection-tile,.shop-hero,.featured-link");
+      if (next !== surface) release();
+      if (!next) return;
+      surface = next;
+      const box = next.getBoundingClientRect();
+      next.style.setProperty("--lean-x", String((e.clientX - box.left) / box.width - 0.5));
+      next.style.setProperty("--lean-y", String((e.clientY - box.top) / box.height - 0.5));
+    }
+    shop.addEventListener("pointermove", follow, { passive: true });
+    shop.addEventListener("pointerleave", release);
     const resize = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
     resize?.observe(shop);
     window.addEventListener("scroll", schedule, { passive: true });
@@ -72,6 +102,8 @@ export function useShopMotion() {
     schedule();
     return () => {
       cancelAnimationFrame(frame);
+      shop.removeEventListener("pointermove", follow);
+      shop.removeEventListener("pointerleave", release);
       resize?.disconnect();
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
