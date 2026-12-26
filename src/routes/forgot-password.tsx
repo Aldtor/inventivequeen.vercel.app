@@ -1,11 +1,14 @@
+import { StitchIcon } from "@/components/site/Atelier";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowLeft, CheckCircle2, Crown, Mail, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Mail, Send } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { SiteLayout } from "@/components/site/SiteLayout";
 
 export const Route = createFileRoute("/forgot-password")({
   component: ForgotPasswordPage,
+  validateSearch: (search: Record<string, unknown>): { from?: "admin" } =>
+    search["from"] === "admin" ? { from: "admin" } : {},
   head: () => ({
     meta: [
       { title: "Reset password — Inventive Queen" },
@@ -18,6 +21,8 @@ export const Route = createFileRoute("/forgot-password")({
 });
 
 function ForgotPasswordPage() {
+  const adminReset = Route.useSearch().from === "admin";
+  const signInSearch = adminReset ? { redirect: "/admin" } : {};
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -43,11 +48,13 @@ function ForgotPasswordPage() {
       if (error) throw error;
       setSubmitted(true);
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "Unable to send password reset email. Please verify your address and try again.";
-      setErrorMessage(msg);
+      const unavailable =
+        err instanceof Error && /fetch|network|load failed|timeout/i.test(err.message);
+      setErrorMessage(
+        unavailable
+          ? "We can’t reach the sign-in service. Please try again later."
+          : "We couldn’t request a reset link. Check your email address and try again in a few minutes.",
+      );
     } finally {
       setLoading(false);
     }
@@ -62,45 +69,49 @@ function ForgotPasswordPage() {
 
           {/* Header */}
           <div className="relative text-center">
-            <div className="inline-flex size-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-200 to-amber-100 shadow-md mb-3">
-              <Crown className="size-7 text-amber-700" />
-            </div>
+            <StitchIcon name="letter" size={72} className="mx-auto mb-3" />
             <h1 className="sheen-text font-display text-2xl sm:text-3xl font-extrabold text-lilac-deep">
               Forgot your password?
             </h1>
             <p className="mt-2 text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              Enter the email address registered with your Inventive Queen account, and we'll
-              dispatch a secure recovery link.
+              {adminReset
+                ? "Enter your store administrator email to request a password reset link."
+                : "Enter your account email to request a password reset link."}
             </p>
           </div>
 
           {/* Success State */}
           {submitted ? (
-            <div className="relative mt-8 rounded-2xl bg-emerald-50/90 border border-emerald-200 p-6 text-center space-y-3">
+            <div
+              role="status"
+              className="relative mt-8 rounded-2xl bg-emerald-50/90 border border-emerald-200 p-6 text-center space-y-3"
+            >
               <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
                 <CheckCircle2 className="size-7" />
               </div>
-              <h2 className="font-display text-lg font-bold text-emerald-800">
-                Recovery Dispatch Sent!
-              </h2>
+              <h2 className="font-display text-lg font-bold text-emerald-800">Check your inbox</h2>
               <p className="text-xs text-emerald-700 leading-relaxed">
-                We have transmitted password reset instructions to{" "}
-                <span className="font-semibold text-emerald-900">{email}</span>. Please review your
-                inbox (and spam folder) within the next few minutes.
+                If there’s an account for <strong className="break-all">{email}</strong>, look for a
+                reset link in your inbox or spam folder.
               </p>
               <div className="pt-2">
                 <Link
                   to="/login"
+                  search={signInSearch}
                   className="clay-primary liquid-btn inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-bold text-white shadow-md hover:scale-102 transition-transform"
                 >
-                  <ArrowLeft className="size-3.5" /> Return to Sign In
+                  <ArrowLeft className="size-3.5" />{" "}
+                  {adminReset ? "Admin sign-in" : "Return to sign in"}
                 </Link>
               </div>
             </div>
           ) : (
             <form onSubmit={handleResetRequest} className="relative mt-8 space-y-4">
               {errorMessage && (
-                <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 leading-relaxed">
+                <div
+                  role="alert"
+                  className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 leading-relaxed"
+                >
                   {errorMessage}
                 </div>
               )}
@@ -133,7 +144,7 @@ function ForgotPasswordPage() {
                 className="clay-primary liquid-btn mt-2 w-full rounded-xl py-3 text-sm font-bold text-white shadow-lg transition-all hover:scale-102 active:scale-98 disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {loading ? (
-                  "Sending Dispatch..."
+                  "Requesting link…"
                 ) : (
                   <>
                     <Send className="size-4" /> Send Reset Link
@@ -144,9 +155,11 @@ function ForgotPasswordPage() {
               <div className="pt-4 border-t border-white/40 flex items-center justify-between text-xs">
                 <Link
                   to="/login"
+                  search={signInSearch}
                   className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-lilac-deep font-semibold transition-colors"
                 >
-                  <ArrowLeft className="size-3.5" /> Back to Sign In
+                  <ArrowLeft className="size-3.5" />{" "}
+                  {adminReset ? "Admin sign-in" : "Back to sign in"}
                 </Link>
                 <Link
                   to="/contact"
@@ -157,13 +170,6 @@ function ForgotPasswordPage() {
               </div>
             </form>
           )}
-
-          <div className="relative mt-6 text-center">
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              <Sparkles className="size-3 text-amber-500" /> Crown security protected by encrypted
-              authentication
-            </span>
-          </div>
         </div>
       </div>
     </SiteLayout>

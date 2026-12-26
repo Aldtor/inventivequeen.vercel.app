@@ -1,4 +1,5 @@
-import { Queenie, BasketIcon } from "@/components/site/Atelier";
+import dashboard from "@/assets/atelier/dashboard.webp";
+import { YarnTile, Queenie, BasketIcon } from "@/components/site/Atelier";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -29,6 +30,28 @@ import { useProducts } from "@/lib/cms-products";
 import type { DbOrder } from "@/lib/supabase";
 
 import { sections, type AdminTab, type OpenSection } from "./sections";
+
+const sectionTiles = {
+  overview: 0,
+  orders: 1,
+  products: 2,
+  inventory: 3,
+  customers: 4,
+  reviews: 5,
+  coupons: 6,
+  store: 7,
+  settings: 8,
+} satisfies Record<AdminTab, number>;
+
+function SectionIcon({ item }: { item: (typeof sections)[number] }) {
+  return (
+    <svg aria-hidden="true" className="section-icon" viewBox="0 0 24 24" width="29" height="29">
+      <YarnTile tile={[dashboard, sectionTiles[item.id]]}>
+        <item.icon size={24} />
+      </YarnTile>
+    </svg>
+  );
+}
 
 interface ShellProps {
   activeTab: AdminTab;
@@ -86,7 +109,7 @@ export function AdminShell({
               aria-current={activeTab === item.id ? "page" : undefined}
               onClick={() => go(item.id)}
             >
-              <item.icon size={18} />
+              <SectionIcon item={item} />
               {item.title}
               {item.id === "orders" && openCount > 0 && (
                 <span className="cms-count" aria-label={openCount + " open orders"}>
@@ -207,7 +230,7 @@ export function AdminShell({
                   .filter((s) => matches(s.title))
                   .map((s) => (
                     <CommandItem key={s.id} value={s.id} onSelect={() => go(s.id)}>
-                      <s.icon />
+                      <SectionIcon item={s} />
                       {s.title}
                     </CommandItem>
                   ))}

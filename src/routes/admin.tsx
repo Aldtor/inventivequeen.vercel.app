@@ -1,4 +1,4 @@
-import { QueenieScene } from "@/components/site/Atelier";
+import { QueenieScene, StitchIcon } from "@/components/site/Atelier";
 import { createFileRoute, Link, useNavigate, useSearch, useBlocker } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -359,7 +359,7 @@ function AdminPage() {
           <QueenieScene pose="wave" />
           <div>
             <p className="kicker">
-              <Crown size={16} />
+              <StitchIcon name="crown" size={26} />
               Inventive Queen
             </p>
             <h1 className="shop-serif">
@@ -387,6 +387,11 @@ function AdminPage() {
                   Sign in
                 </Link>
               ))}
+            {!authLoading && !user && (
+              <Link className="cms-reset" to="/forgot-password" search={{ from: "admin" }}>
+                Forgot your password?
+              </Link>
+            )}
             <Link className="cms-back" to="/">
               Back to the shop
             </Link>

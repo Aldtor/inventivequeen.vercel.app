@@ -1,11 +1,20 @@
-import { BasketIcon, YarnIcon } from "@/components/site/Atelier";
-import { LayoutDashboard, Package, Users, Star, Tag, Megaphone, Settings } from "lucide-react";
+import {
+  ShoppingBag,
+  Boxes,
+  LayoutDashboard,
+  Package,
+  Users,
+  Star,
+  Tag,
+  Megaphone,
+  Settings,
+} from "lucide-react";
 
 export const sections = [
   { id: "overview", title: "Overview", icon: LayoutDashboard, group: "Workspace" },
-  { id: "orders", title: "Orders", icon: BasketIcon },
+  { id: "orders", title: "Orders", icon: ShoppingBag },
   { id: "products", title: "Products", icon: Package },
-  { id: "inventory", title: "Yarn & supplies", icon: YarnIcon },
+  { id: "inventory", title: "Yarn & supplies", icon: Boxes },
   { id: "customers", title: "Customers", icon: Users, group: "Storefront" },
   { id: "reviews", title: "Reviews", icon: Star },
   { id: "coupons", title: "Coupons", icon: Tag },

@@ -1,16 +1,7 @@
+import { StitchIcon } from "@/components/site/Atelier";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Crown,
-  Heart,
-  Lock,
-  Mail,
-  Phone,
-  Sparkles,
-  User as UserIcon,
-} from "lucide-react";
+import { AlertCircle, CheckCircle2, Lock, Mail, Phone, User as UserIcon } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { SiteLayout } from "@/components/site/SiteLayout";
@@ -48,7 +39,9 @@ function LoginPage() {
   const redirectPath = getSafeRedirectUrl(search.redirect, "/checkout");
   const { user } = useAuth();
 
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const adminLogin = redirectPath === "/admin";
+  const [selectedMode, setMode] = useState<"signin" | "signup">("signin");
+  const mode = adminLogin ? "signin" : selectedMode;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -162,52 +155,58 @@ function LoginPage() {
 
           {/* Crown Header */}
           <div className="relative text-center">
-            <div className="inline-flex size-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-200 to-amber-100 shadow-md mb-3">
-              <Crown className="size-7 text-amber-700" />
-            </div>
+            <StitchIcon name="crown" size={72} className="mx-auto mb-3" />
             <h1 className="sheen-text font-display text-2xl sm:text-3xl font-extrabold text-lilac-deep">
-              {mode === "signin" ? "Welcome back" : "Create an account"}
+              {adminLogin
+                ? "Admin sign-in"
+                : mode === "signin"
+                  ? "Welcome back"
+                  : "Create an account"}
             </h1>
             <p className="mt-1.5 text-xs sm:text-sm text-muted-foreground">
-              {mode === "signin"
-                ? "Sign in to check out and track your orders."
-                : "Join the Inventive Queen realm to begin custom ordering"}
+              {adminLogin
+                ? "Use the email associated with your store administrator account."
+                : mode === "signin"
+                  ? "Sign in to check out and track your orders."
+                  : "Join the Inventive Queen realm to begin custom ordering"}
             </p>
           </div>
 
           {/* Mode Tabs */}
-          <div className="relative mt-6 flex rounded-full bg-white/50 p-1 border border-white/60 shadow-inner">
-            <button
-              type="button"
-              onClick={() => {
-                setMode("signin");
-                setErrorMsg(null);
-                setSuccessMsg(null);
-              }}
-              className={`flex-1 rounded-full py-2 text-xs sm:text-sm font-bold transition-all ${
-                mode === "signin"
-                  ? "bg-white text-lilac-deep shadow-sm"
-                  : "text-muted-foreground hover:text-lilac-deep"
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("signup");
-                setErrorMsg(null);
-                setSuccessMsg(null);
-              }}
-              className={`flex-1 rounded-full py-2 text-xs sm:text-sm font-bold transition-all ${
-                mode === "signup"
-                  ? "bg-white text-lilac-deep shadow-sm"
-                  : "text-muted-foreground hover:text-lilac-deep"
-              }`}
-            >
-              Create Account
-            </button>
-          </div>
+          {!adminLogin && (
+            <div className="relative mt-6 flex rounded-full bg-white/50 p-1 border border-white/60 shadow-inner">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("signin");
+                  setErrorMsg(null);
+                  setSuccessMsg(null);
+                }}
+                className={`flex-1 rounded-full py-2 text-xs sm:text-sm font-bold transition-all ${
+                  mode === "signin"
+                    ? "bg-white text-lilac-deep shadow-sm"
+                    : "text-muted-foreground hover:text-lilac-deep"
+                }`}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("signup");
+                  setErrorMsg(null);
+                  setSuccessMsg(null);
+                }}
+                className={`flex-1 rounded-full py-2 text-xs sm:text-sm font-bold transition-all ${
+                  mode === "signup"
+                    ? "bg-white text-lilac-deep shadow-sm"
+                    : "text-muted-foreground hover:text-lilac-deep"
+                }`}
+              >
+                Create Account
+              </button>
+            </div>
+          )}
 
           {/* Alerts */}
           {errorMsg && (
@@ -301,6 +300,7 @@ function LoginPage() {
                 {mode === "signin" && (
                   <Link
                     to="/forgot-password"
+                    search={adminLogin ? { from: "admin" } : {}}
                     className="text-xs font-semibold text-lilac-deep hover:underline transition-all"
                   >
                     Forgot password?
@@ -334,9 +334,11 @@ function LoginPage() {
 
           {/* Notice */}
           <p className="relative mt-6 text-center text-xs text-muted-foreground flex items-center justify-center gap-1.5">
-            <Crown className="size-3.5 text-amber-600 inline shrink-0" />
+            <StitchIcon name="heart" filled size={21} />
             <span>
-              Safe &amp; verified checkout. Your custom crochet is hand-stitched with care.
+              {adminLogin
+                ? "Only store administrators can open this dashboard."
+                : "Made to order, one stitch at a time."}
             </span>
           </p>
         </div>

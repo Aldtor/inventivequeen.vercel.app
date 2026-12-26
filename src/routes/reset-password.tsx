@@ -1,16 +1,7 @@
+import { StitchIcon } from "@/components/site/Atelier";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import {
-  CheckCircle2,
-  Crown,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Lock,
-  ShieldAlert,
-  Sparkles,
-  ArrowRight,
-} from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, Lock, ShieldAlert, Sparkles, ArrowRight } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { validatePasswordStrength } from "@/lib/security";
@@ -181,9 +172,7 @@ function ResetPasswordPage() {
 
           {/* Crown Header */}
           <div className="relative text-center">
-            <div className="inline-flex size-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-200 to-amber-100 shadow-md mb-3">
-              <KeyRound className="size-7 text-amber-700" />
-            </div>
+            <StitchIcon name="keychain" size={72} className="mx-auto mb-3" />
             <h1 className="sheen-text font-display text-2xl sm:text-3xl font-extrabold text-lilac-deep">
               Set a new password
             </h1>

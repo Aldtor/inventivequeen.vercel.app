@@ -1,3 +1,4 @@
+import { CottonEdge } from "@/components/site/Atelier";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -103,6 +104,7 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        <CottonEdge />
         {children}
         <Scripts />
       </body>

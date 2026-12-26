@@ -69,24 +69,13 @@ function Hero() {
       </div>
       <div className="hero-copy">
         <p className="kicker">
-          <StitchIcon name="heart" filled size={18} /> Handmade in India
+          <StitchIcon name="daisy" size={27} /> Handmade in India
         </p>
         <h1 id="hero-title">
           Little stitches,
           <br />
           <em>big love.</em>
-          <svg
-            className="love-mark"
-            viewBox="0 0 85 72"
-            aria-hidden="true"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M33 62C20 49 -5 17 12 11C25 6 32 27 32 33C38 16 62 -3 71 12C84 35 36 53 33 62Z" />
-          </svg>
+          <StitchIcon name="heart" filled className="love-mark" />
         </h1>
         <p className="hero-description">
           Custom crochet dolls, cuddly plushies and flowers that never wilt. Made by hand, just for
@@ -140,7 +129,8 @@ function Home() {
             >
               <img src={c.image} alt="" loading="lazy" width={500} height={500} />
               <h3 className="frost">
-                {c.title}
+                <StitchIcon name={c.type} size={34} />
+                <span>{c.title}</span>
                 <ArrowUpRight />
               </h3>
             </Link>
@@ -229,7 +219,7 @@ function Home() {
       <section className="home-section studio">
         <div>
           <p className="kicker">
-            <StitchIcon name="yarn" /> Behind the scenes
+            <StitchIcon name="yarn" size={32} /> Behind the scenes
           </p>
           <h2>Made one stitch at a time</h2>
           <p>

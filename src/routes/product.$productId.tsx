@@ -1,4 +1,4 @@
-import { BasketIcon } from "@/components/site/Atelier";
+import { BasketIcon, StitchIcon } from "@/components/site/Atelier";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -15,7 +15,6 @@ import {
   Instagram,
   Maximize2,
   Minus,
-  Palette,
   PenLine,
   Plus,
   Ruler,
@@ -510,22 +509,22 @@ function ProductDetailsPage() {
               {/* Visual Guarantee Strip */}
               <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 pt-2">
                 <div className="liquid-glass rounded-2xl p-3 text-center">
-                  <Palette className="size-5 mx-auto text-primary mb-1" />
+                  <StitchIcon name="yarn" size={40} className="mx-auto mb-1" />
                   <p className="font-bold text-xs text-lilac-deep">100% Handcrafted</p>
                   <p className="text-[10px] text-muted-foreground">Premium cotton yarn</p>
                 </div>
                 <div className="liquid-glass rounded-2xl p-3 text-center">
-                  <Crown className="size-5 mx-auto text-amber-500 mb-1" />
+                  <StitchIcon name="doll" size={40} className="mx-auto mb-1" />
                   <p className="font-bold text-xs text-lilac-deep">Custom Made</p>
                   <p className="text-[10px] text-muted-foreground">From reference photo</p>
                 </div>
                 <div className="liquid-glass rounded-2xl p-3 text-center">
-                  <Sparkles className="size-5 mx-auto text-purple-500 mb-1" />
+                  <StitchIcon name="heart" filled size={40} className="mx-auto mb-1" />
                   <p className="font-bold text-xs text-lilac-deep">Forever Keepsake</p>
                   <p className="text-[10px] text-muted-foreground">Never wilts or fades</p>
                 </div>
                 <div className="liquid-glass rounded-2xl p-3 text-center">
-                  <Truck className="size-5 mx-auto text-emerald-500 mb-1" />
+                  <StitchIcon name="parcel" size={40} className="mx-auto mb-1" />
                   <p className="font-bold text-xs text-lilac-deep">Safe Delivery</p>
                   <p className="text-[10px] text-muted-foreground">Gift box packed</p>
                 </div>

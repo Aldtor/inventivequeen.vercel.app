@@ -1,7 +1,31 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import collection from "@/assets/atelier/collection.webp";
+import controls from "@/assets/atelier/controls.webp";
+import charms from "@/assets/atelier/charms.webp";
 
 // Decorative artwork only. The control's text or aria-label carries its meaning.
 const marks = {
+  menu: <path d="M3 5h18M3 12h18M3 19h18" />,
+  crown: <path d="M2 6l6 4 4-7 4 7 6-4-3 14H5Z" fill="var(--gold-thread)" />,
+  logo: (
+    <>
+      <path d="M6 2 10 4 12 1l2 3 4-2-2 5H8Z" fill="var(--gold-thread)" />
+      <circle cx="12" cy="15" r="7" fill="var(--lilac-thread)" />
+      <path d="M6 12q7 1 11 8M5 15q5 0 9 6m3-2 5 2" />
+    </>
+  ),
+  daisy: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="3" fill="var(--gold-thread)" />
+    </>
+  ),
+  bow: (
+    <path
+      d="M12 11C-1-6-1 22 12 11c13-17 13 11 0 0Zm0 0L6 21m6-10 6 10"
+      fill="var(--rose-thread)"
+    />
+  ),
   review: (
     <>
       <path
@@ -140,6 +164,81 @@ const marks = {
 } satisfies Record<string, ReactNode>;
 
 type Mark = keyof typeof marks;
+type Tile = readonly [sheet: string, index: number, columns?: number];
+
+// Coordinates in the shop's yarn sheets, in reading order. Keep the line
+// drawings available for high-contrast mode and image loading failures.
+const tiles = {
+  doll: [collection, 0],
+  plushie: [collection, 1],
+  bouquet: [collection, 2],
+  keychain: [collection, 3],
+  review: [collection, 4],
+  letter: [collection, 5],
+  misc: [collection, 6],
+  help: [collection, 7],
+  crown: [collection, 8],
+  search: [controls, 0],
+  basket: [controls, 1],
+  profile: [controls, 2],
+  menu: [controls, 3],
+  logo: [controls, 4],
+  heart: [controls, 5],
+  all: [controls, 6],
+  bow: [controls, 7],
+  daisy: [controls, 8],
+  yarn: [charms, 0, 2],
+  parcel: [charms, 2, 2],
+} satisfies Record<Mark, Tile>;
+
+export function YarnTile({
+  tile: [src, index, columns = 3],
+  children,
+}: {
+  tile: Tile;
+  children: ReactNode;
+}) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <>
+      <g className={failed ? "" : "yarn-fallback"}>{children}</g>
+      {!failed && (
+        <image
+          className="yarn-photo"
+          href={src}
+          width={columns * 24}
+          height={columns * 24}
+          x={-24 * (index % columns)}
+          y={-24 * Math.floor(index / columns)}
+          filter={src === controls || src === charms ? undefined : "url(#cotton-edge)"}
+          onError={() => setFailed(true)}
+        />
+      )}
+    </>
+  );
+}
+
+// Remove the pale halo around the stitched edges on dark or glass surfaces.
+export function CottonEdge() {
+  return (
+    <svg
+      aria-hidden="true"
+      width="0"
+      height="0"
+      className="absolute pointer-events-none"
+      focusable="false"
+    >
+      <defs>
+        <filter id="cotton-edge" colorInterpolationFilters="sRGB">
+          <feComponentTransfer>
+            <feFuncA type="linear" slope="2.5" intercept="-1.25" />
+          </feComponentTransfer>
+        </filter>
+      </defs>
+    </svg>
+  );
+}
+
 export function StitchIcon({
   name,
   size = 20,
@@ -167,13 +266,11 @@ export function StitchIcon({
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {marks[name]}
+      <YarnTile tile={filled && name === "heart" ? [charms, 1, 2] : tiles[name]}>
+        {marks[name]}
+      </YarnTile>
     </svg>
   );
-}
-
-export function YarnIcon({ size = 20 }: { size?: number }) {
-  return <StitchIcon name="yarn" size={size} />;
 }
 
 export function BasketIcon({ size = 20, className = "" }: { size?: number; className?: string }) {
@@ -201,9 +298,9 @@ export function QueenieScene({ pose }: { pose: Pose }) {
           strokeWidth="2"
         />
       </svg>
-      <StitchIcon name="bouquet" size={32} />
+      <StitchIcon name="daisy" size={42} />
       <Queenie pose={pose} />
-      <StitchIcon name="heart" size={24} filled />
+      <StitchIcon name="heart" size={34} filled />
     </div>
   );
 }

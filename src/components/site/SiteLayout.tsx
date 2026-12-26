@@ -8,7 +8,6 @@ import {
   Instagram,
   LogOut,
   Mail,
-  Menu,
   Sparkles,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -53,7 +52,7 @@ function AnnouncementBar() {
   if (!settings.announcementText && !settings.announcementBadge) return null;
   return (
     <div className="announcement">
-      <Sparkles size={14} aria-hidden />
+      <StitchIcon name="daisy" size={20} />
       {settings.announcementBadge && <strong>{settings.announcementBadge}</strong>}
       <span>{settings.announcementText}</span>
       {settings.announcementLink && (
@@ -61,7 +60,7 @@ function AnnouncementBar() {
           {settings.announcementLinkLabel.replace(/→/g, "")} <ArrowRight size={14} />
         </Link>
       )}
-      <Sparkles size={14} aria-hidden />
+      <StitchIcon name="daisy" size={20} />
     </div>
   );
 }
@@ -69,21 +68,7 @@ function AnnouncementBar() {
 export function Brand() {
   return (
     <Link to="/" className="brand">
-      <svg
-        viewBox="0 0 52 55"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-      >
-        <g transform="rotate(-14 22 10)">
-          <path fill="#ffdc94" d="M12 4l7 4 4-7 4 7 7-4-3 10H15z" />
-        </g>
-        <circle cx="22" cy="33" r="17.5" fill="#e4d1fc" />
-        <path d="M8 43q8-17 28-20M5 37q7-14 26-19M6 27q7-8 16-11M12 47q4-13 15-20m-10 23q2-9 9-16m-4 16q2-6 6-10m6 5q-7-6-8-18m12 13q-5-6-6-15m-3 24q5 4 12 0t9-3" />
-      </svg>
+      <StitchIcon name="logo" size={44} />
       <span>Inventive Queen</span>
     </Link>
   );
@@ -185,7 +170,7 @@ function Header() {
               {MORE_NAV.slice(2).map((item) => (
                 <DropdownMenuItem asChild key={item.to}>
                   <Link to={item.to}>
-                    <StitchIcon name={item.mark} />
+                    <StitchIcon name={item.mark} filled={item.mark === "heart"} />
                     {item.label}
                   </Link>
                 </DropdownMenuItem>
@@ -225,7 +210,7 @@ function Header() {
           </Link>
           <DropdownMenu>
             <DropdownMenuTrigger className="mobile-nav" aria-label="Menu">
-              <Menu />
+              <StitchIcon name="menu" />
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
@@ -237,7 +222,7 @@ function Header() {
               {MORE_NAV.map((item) => (
                 <DropdownMenuItem asChild key={item.to}>
                   <Link to={item.to}>
-                    <StitchIcon name={item.mark} />
+                    <StitchIcon name={item.mark} filled={item.mark === "heart"} />
                     {item.label}
                   </Link>
                 </DropdownMenuItem>
@@ -530,6 +515,7 @@ export function OrderCta({ title, text }: { title: string; text: string }) {
   return (
     <section className="mx-auto mt-20 max-w-3xl px-4 text-center">
       <div className="queenie-invite">
+        <StitchIcon name="bow" className="ribbon-pin" size={62} />
         <Queenie pose="make" />
         <div>
           <p className="kicker">
