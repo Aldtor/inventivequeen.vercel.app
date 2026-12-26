@@ -129,12 +129,12 @@ Tooling:           Vite 8 · ESLint · Prettier
 │   │   ├── site/               # Public site layout, navigation header, footer
 │   │   └── ui/                 # Radix UI primitive components
 │   ├── lib/
-│   │   ├── auth.tsx            # Supabase auth context with strict admin privilege verification
+│   │   ├── auth-provider.tsx   # Session and confirmed admin membership checks
 │   │   ├── cart.ts             # Basket state, quantity calculations & local storage sync
 │   │   ├── cms-coupons.ts      # Discount coupon validation and redemption logic
-│   │   ├── cms-products.tsx    # Live Supabase catalogue sync with local fallback
+│   │   ├── products-provider.tsx # Separate public catalogue and CMS inventory
 │   │   ├── order-utils.ts      # Tracking serializations, order helpers & CSV export
-│   │   ├── security.ts         # HMAC signature validation & input sanitizers
+│   │   ├── security.ts         # Input validation and internal redirects
 │   │   └── supabase.ts         # Supabase client singleton & TypeScript models
 │   ├── routes/
 │   │   ├── __root.tsx          # Root document, metadata, custom cursor styles
@@ -147,7 +147,9 @@ Tooling:           Vite 8 · ESLint · Prettier
 │   │   └── ...                 # Category pages (dolls, flowers, characters, etc.)
 │   ├── server/
 │   │   ├── api.ts              # Server handlers (/api/create-razorpay-order, /api/verify-payment)
-│   │   └── rate-limiter.ts     # Sliding-window IP rate limiter
+│   │   ├── http.ts             # CSP, same-origin checks and bounded JSON parsing
+│   │   ├── payment-signature.ts # Razorpay signature verification
+│   │   └── rate-limiter.ts     # Per-worker API limits
 │   ├── server.ts               # SSR entrypoint & security headers (CSP, HSTS, CSRF)
 │   └── styles.css              # Custom themes, glassmorphism, and animations
 ├── supabase/
@@ -162,7 +164,7 @@ Tooling:           Vite 8 · ESLint · Prettier
 
 ### Prerequisites
 
-- **Node.js**: v20.x or higher
+- **Node.js 24** for development and tests
 - **npm** (or **bun** / **pnpm**)
 - A **Supabase** project (free tier works great)
 - A **Razorpay** merchant account (test or live)
@@ -170,8 +172,8 @@ Tooling:           Vite 8 · ESLint · Prettier
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/Aldtor/inventive-tech-_-ald-447386a2.git
-cd inventive-tech-_-ald-447386a2
+git clone https://github.com/Aldtor/inventivequeen.vercel.app.git
+cd inventivequeen.vercel.app
 ```
 
 ### 2. Install dependencies
@@ -199,12 +201,12 @@ For an empty development database, [the base schema](supabase/schema.sql) create
 - Install Security Definer RPC functions and anti-tamper triggers.
 - Populate initial products and settings.
 
-#### Enabling payments and review moderation
+#### Enabling checkout, review moderation and admin access
 
-1. After the base tables are in place, apply [the checkout migration](supabase/migrations/202612260001_store_checkout.sql) and [the review moderation migration](supabase/migrations/202612260002_review_moderation.sql) in order. For an existing store, use these incremental migrations only. Test with a staging database first.
+1. After the base tables are in place, apply [the checkout migration](supabase/migrations/202612260001_store_checkout.sql), [the review moderation migration](supabase/migrations/202612260002_review_moderation.sql) and [the admin membership migration](supabase/migrations/202612270001_explicit_admin_membership.sql) in order. For an existing store, use these incremental migrations only. Test with a staging database first.
 2. Rotate any Razorpay key pair previously committed to source control. Set the replacement key ID and secret on the server. Use the same Supabase project for the public URL, publishable key and server key. Store private keys only in the hosting environment.
 3. Redeploy and confirm that the admin Settings page shows checkout configured. This checks the configuration and store availability without making a charge. Where online payment is unavailable, the basket can create a quote request.
-4. Run `node --test tests/checkout.test.mjs` on Node 24. In Razorpay test mode, check that the saved order total matches the catalogue, custom notes appear on the order, and only a captured payment clears the basket. An unconfirmed payment needs reconciliation in Razorpay before a customer retries.
+4. Run `npm run check` on Node 24 for type checking, lint and offline tests. Run `npm run build` before deploying. In Razorpay test mode, check that the saved order total matches the catalogue, custom notes appear on the order, and only a captured payment clears the basket. An unconfirmed payment needs reconciliation in Razorpay before a customer retries.
 5. Test a customer review. It should appear publicly only after the shop approves it.
 
 ### 5. Launch development server
@@ -233,7 +235,7 @@ Open your browser at `http://localhost:3000`.
 
 ## 🛡️ Database & Security Hardening
 
-The application incorporates strict multi-layered security:
+The CMS requires a confirmed Supabase email and a matching user ID in `public.admin_users`. Provision the first administrator with a trusted database account after checking the user ID in Supabase Auth. Signing up only creates a customer profile. The migration preserves existing memberships, so review them separately when upgrading an older store.
 
 - **Row Level Security (RLS)**:
   - Customers can view their own orders. Checkout writes go through the server.
@@ -246,11 +248,10 @@ The application incorporates strict multi-layered security:
 - **Secure RPCs**:
   - `prepare_store_checkout` and `confirm_store_checkout` are restricted to the service role.
   - Access is revoked from public `anon` role.
-- **Server-Side Defenses**:
-  - Strict Content Security Policy (CSP), HSTS, and X-Frame-Options headers.
-  - Sliding-window IP rate limiting on API endpoints (20 req / minute).
-  - 32KB payload size limit to prevent Denial-of-Service attacks.
-  - Cross-Origin and Sec-Fetch-Site request filtering.
+- **HTTP and checkout**
+  - Each HTML response uses a fresh script nonce and disables caching. Private pages also suppress referrers and indexing.
+  - Checkout accepts same-origin JSON requests up to 32 KiB, measured while reading the body. The server checks the session, catalogue prices, payment signature and captured amount.
+  - Each Vercel worker limits reads to 120 per endpoint per minute and allows 20 order attempts and 20 payment confirmations per client IP per minute. Authenticated accounts also have separate limits of 10 and 20 respectively. Other hosts use a shared network bucket per worker. Configure an edge firewall for a deployment-wide limit.
 
 ---
 

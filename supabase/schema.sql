@@ -144,28 +144,29 @@ $$;
 -- Security Definer: Check if user is an administrator (now public.admin_users exists!)
 create or replace function public.is_admin()
 returns boolean
-language plpgsql
+language sql
 security definer
 stable
-set search_path = public
+set search_path = ''
 as $$
-begin
-  return exists (
+  select exists (
     select 1
-    from public.admin_users
-    where user_id = auth.uid()
+    from public.admin_users as member
+    join auth.users as account on account.id = member.user_id
+    where member.user_id = auth.uid()
+      and account.email_confirmed_at is not null
   );
-end;
 $$;
 
-grant execute on function public.is_admin() to authenticated, anon;
+revoke execute on function public.is_admin() from public;
+grant execute on function public.is_admin() to authenticated, anon, service_role;
 
 -- Trigger Function: Automatically create profile when a user signs up via Supabase Auth
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 begin
   insert into public.profiles (id, email, full_name, phone)
@@ -181,21 +182,12 @@ begin
       phone = case when public.profiles.phone is null or public.profiles.phone = '' then excluded.phone else public.profiles.phone end,
       updated_at = now();
 
-  -- Automatically grant admin privileges if email matches executive atelier accounts
-  if lower(coalesce(new.email, '')) in (
-    'sk6945104@gmail.com',
-    'inventivequeen@gmail.com',
-    'hello@inventivequeen.com',
-    'admin@inventivequeen.com'
-  ) then
-    insert into public.admin_users (user_id, role)
-    values (new.id, 'admin')
-    on conflict (user_id) do update set role = 'admin';
-  end if;
-
+  -- Membership is managed separately by an existing administrator.
   return new;
 end;
 $$;
+
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
 
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
@@ -233,12 +225,15 @@ create or replace function public.reserve_product_id(product_type text)
 returns text
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   prefix text;
   next_number integer;
 begin
+  if not public.is_admin() then
+    raise exception 'Administrator access required' using errcode = '42501';
+  end if;
   prefix := case lower(coalesce(product_type, ''))
     when 'doll' then 'DOL'
     when 'keychain' then 'KCH'
@@ -257,7 +252,7 @@ begin
         updated_at = now()
   returning last_number into next_number;
 
-  return 'IQ-' || prefix || '-' || lpad(next_number::text, 3, '0');
+  return 'IQ-' || prefix || '-' || lpad(next_number::text, greatest(3, length(next_number::text)), '0');
 end;
 $$;
 
@@ -344,8 +339,8 @@ begin
 end;
 $$;
 
-revoke execute on function public.confirm_order_payment(uuid, text, uuid) from public, anon;
-grant execute on function public.confirm_order_payment(uuid, text, uuid) to authenticated;
+-- Only the server checkout migration may enable payment confirmation.
+revoke execute on function public.confirm_order_payment(uuid, text, uuid) from public, anon, authenticated;
 
 -- RPC Function: Atomically validate and redeem discount coupon
 create or replace function public.redeem_coupon(
@@ -421,7 +416,7 @@ create policy "Allow updating counters via RPC or admin" on public.product_id_co
 -- 4. CMS Products RLS
 alter table public.cms_products enable row level security;
 drop policy if exists "Public can browse active products" on public.cms_products;
-create policy "Public can browse active products" on public.cms_products for select using (true);
+create policy "Public can browse active products" on public.cms_products for select using (is_active or public.is_admin());
 drop policy if exists "Admins can insert products" on public.cms_products;
 create policy "Admins can insert products" on public.cms_products for insert with check (public.is_admin());
 drop policy if exists "Admins can update products" on public.cms_products;
@@ -429,26 +424,18 @@ create policy "Admins can update products" on public.cms_products for update usi
 drop policy if exists "Admins can delete products" on public.cms_products;
 create policy "Admins can delete products" on public.cms_products for delete using (public.is_admin());
 
--- 5. Orders RLS
+-- 5. Orders RLS. Enable checkout and eligible order removal through the store_checkout migration.
 alter table public.orders enable row level security;
 drop policy if exists "Users can view own orders" on public.orders;
 create policy "Users can view own orders" on public.orders for select using (auth.uid() = user_id or public.is_admin());
 drop policy if exists "Authenticated users can create orders" on public.orders;
 drop policy if exists "Anyone can create orders" on public.orders;
-create policy "Anyone can create orders" on public.orders for insert with check (user_id is null or auth.uid() = user_id or public.is_admin());
 drop policy if exists "Users can update own orders during payment" on public.orders;
 drop policy if exists "Users can update own cancelled or failed orders" on public.orders;
-create policy "Users can update own cancelled or failed orders" on public.orders
-  for update
-  using (auth.uid() = user_id and payment_status in ('pending', 'failed'))
-  with check (auth.uid() = user_id and payment_status in ('pending', 'failed', 'cancelled') and status in ('pending', 'cancelled'));
 
 drop policy if exists "Admins can update orders" on public.orders;
 create policy "Admins can update orders" on public.orders for update using (public.is_admin()) with check (public.is_admin());
 drop policy if exists "Users can delete own cancelled or failed orders" on public.orders;
-create policy "Users can delete own cancelled or failed orders" on public.orders
-  for delete
-  using (auth.uid() = user_id and (payment_status in ('failed', 'cancelled') or status in ('cancelled', 'pending')));
 drop policy if exists "Admins can delete orders" on public.orders;
 create policy "Admins can delete orders" on public.orders for delete using (public.is_admin());
 
@@ -458,16 +445,7 @@ drop policy if exists "Users can view own order items" on public.order_items;
 create policy "Users can view own order items" on public.order_items for select using (exists (select 1 from public.orders where orders.id = order_items.order_id and (orders.user_id = auth.uid() or public.is_admin())));
 drop policy if exists "Users can insert own order items" on public.order_items;
 drop policy if exists "Anyone can insert order items" on public.order_items;
-create policy "Anyone can insert order items" on public.order_items for insert with check (exists (select 1 from public.orders where orders.id = order_items.order_id and (orders.user_id is null or orders.user_id = auth.uid() or public.is_admin())));
 drop policy if exists "Users can delete own order items" on public.order_items;
-create policy "Users can delete own order items" on public.order_items
-  for delete
-  using (exists (
-    select 1 from public.orders
-    where orders.id = order_items.order_id
-      and orders.user_id = auth.uid()
-      and (orders.payment_status in ('failed', 'cancelled') or orders.status in ('cancelled', 'pending'))
-  ));
 drop policy if exists "Admins can manage order items" on public.order_items;
 create policy "Admins can manage order items" on public.order_items for all using (public.is_admin()) with check (public.is_admin());
 
@@ -909,7 +887,12 @@ drop policy if exists "Public can view approved reviews" on public.reviews;
 create policy "Public can view approved reviews" on public.reviews for select using (is_approved = true or public.is_admin());
 drop policy if exists "Anyone can submit reviews" on public.reviews;
 drop policy if exists "Authenticated users can submit reviews" on public.reviews;
-create policy "Anyone can submit reviews" on public.reviews for insert to public with check (true);
+drop policy if exists "Authenticated users can submit reviews" on public.reviews;
+create policy "Authenticated users can submit reviews" on public.reviews
+  for insert to authenticated with check (
+    user_id=auth.uid() and not is_approved and not is_featured
+    and order_id is null and artisan_reply is null
+  );
 drop policy if exists "Admins manage all reviews" on public.reviews;
 create policy "Admins manage all reviews" on public.reviews for all using (public.is_admin()) with check (public.is_admin());
 
@@ -999,18 +982,3 @@ begin
   alter publication supabase_realtime add table public.inventory_items;
 exception when others then null;
 end $$;
-
--- Automatically grant admin privileges to known executive accounts if already signed up
-insert into public.admin_users (user_id, role)
-select id, 'admin'
-from auth.users
-where lower(email) in (
-  'sk6945104@gmail.com',
-  'inventivequeen@gmail.com',
-  'hello@inventivequeen.com',
-  'admin@inventivequeen.com'
-)
-on conflict (user_id) do update set role = 'admin';
-
-
-

@@ -1,3 +1,4 @@
+import { csvRow } from "./csv";
 import type { DbOrder, DbOrderItem, OrderStatus } from "./supabase";
 import { products } from "./products";
 import defaultLogo from "@/assets/logo.png";
@@ -105,25 +106,25 @@ export function exportOrdersToCsv(
       .map((i) => `${i.product_name} (x${i.quantity} @ ₹${i.unit_price})`)
       .join(" ; ");
 
-    return [
+    return csvRow([
       o.order_number,
       new Date(o.created_at).toISOString(),
-      `"${(o.customer_name || "").replace(/"/g, '""')}"`,
-      `"${o.phone || ""}"`,
-      `"${(o.address || "").replace(/"/g, '""')}"`,
-      o.pincode || "",
-      o.amount_total || 0,
+      o.customer_name,
+      o.phone,
+      o.address,
+      o.pincode,
+      o.amount_total,
       o.status,
       o.payment_status,
-      o.payment_id || "",
-      `"${notes.courier.replace(/"/g, '""')}"`,
-      `"${notes.trackingNumber.replace(/"/g, '""')}"`,
-      `"${(o.gift_note || "").replace(/"/g, '""')}"`,
-      `"${itemsSummary.replace(/"/g, '""')}"`,
-    ].join(",");
+      o.payment_id,
+      notes.courier,
+      notes.trackingNumber,
+      o.gift_note,
+      itemsSummary,
+    ]);
   });
 
-  const csvContent = [headers.join(","), ...rows].join("\r\n");
+  const csvContent = [csvRow(headers), ...rows].join("\r\n");
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

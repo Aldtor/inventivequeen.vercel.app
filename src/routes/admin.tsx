@@ -1,3 +1,4 @@
+import { photoExtension, photoTypes } from "@/lib/product-photo";
 import { QueenieScene, StitchIcon } from "@/components/site/Atelier";
 import { createFileRoute, Link, useNavigate, useSearch, useBlocker } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -199,6 +200,7 @@ function draftToProduct(draft: ProductDraft): Product {
 
   return {
     id: draft.id.trim(),
+    isCmsProduct: draft.isCmsProduct,
     name: draft.name.trim(),
     price: sellingPrice,
     originalPrice: originalPrice || "",
@@ -266,6 +268,27 @@ function AdminPage() {
     return () => controller.abort();
   }, [authLoading, isAdmin, user, orderRefresh]);
 
+  // A stale dashboard must not replace a newer payment or another editor's notes.
+  async function saveOrderChange(
+    order: DbOrder,
+    updates: Partial<Pick<DbOrder, "status" | "payment_status" | "payment_id" | "admin_notes">>,
+  ) {
+    const { data, error } = await supabase
+      .from("orders")
+      .update(updates)
+      .eq("id", order.id)
+      .eq("updated_at", order.updated_at)
+      .select("id,updated_at")
+      .single();
+    if (error || data?.id !== order.id)
+      throw new Error("The change could not be confirmed. Refresh orders and try again.");
+    setOrders((prev) =>
+      prev.map((ord) =>
+        ord.id === order.id ? { ...ord, ...updates, updated_at: data.updated_at } : ord,
+      ),
+    );
+  }
+
   // Confirm offline payments separately from fulfilment changes.
   const handleOrderStatusChange = async (orderId: string, newStatus: OrderStatus) => {
     try {
@@ -302,11 +325,7 @@ function AdminPage() {
         updates.payment_status = "paid";
         if (!existing.payment_id) updates.payment_id = "Admin Verified";
       }
-      const { error } = await supabase.from("orders").update(updates).eq("id", orderId);
-
-      if (error) throw error;
-
-      setOrders((prev) => prev.map((ord) => (ord.id === orderId ? { ...ord, ...updates } : ord)));
+      await saveOrderChange(existing, updates);
       setNotice(existing.order_number + " updated to " + newStatus + ".");
       setTimeout(() => setNotice(null), 4000);
     } catch (err: unknown) {
@@ -318,16 +337,9 @@ function AdminPage() {
   // Order notes and courier tracking update
   const handleOrderNotesSave = async (orderId: string, rawNotes: string) => {
     try {
-      const { error } = await supabase
-        .from("orders")
-        .update({ admin_notes: rawNotes })
-        .eq("id", orderId);
-
-      if (error) throw error;
-
-      setOrders((prev) =>
-        prev.map((ord) => (ord.id === orderId ? { ...ord, admin_notes: rawNotes } : ord)),
-      );
+      const existing = orders.find((ord) => ord.id === orderId);
+      if (!existing) return;
+      await saveOrderChange(existing, { admin_notes: rawNotes });
       setNotice("Courier & internal notes saved successfully.");
       setTimeout(() => setNotice(null), 3000);
     } catch (err: unknown) {
@@ -339,7 +351,8 @@ function AdminPage() {
   // Permanent order deletion handler
   const handleDeleteOrder = async (orderId: string) => {
     const targetOrder = orders.find((o) => o.id === orderId);
-    const orderNum = targetOrder ? targetOrder.order_number : orderId;
+    if (!targetOrder) return;
+    const orderNum = targetOrder.order_number;
     if (
       !window.confirm(
         `Are you sure you want to permanently delete order ${orderNum} from the database? This action cannot be undone.`,
@@ -349,11 +362,16 @@ function AdminPage() {
     }
 
     try {
-      // 1. Delete associated order items
-      await supabase.from("order_items").delete().eq("order_id", orderId);
-      // 2. Delete order record
-      const { error } = await supabase.from("orders").delete().eq("id", orderId);
-      if (error) throw error;
+      // The order_items foreign key cascades in the same transaction.
+      const { data, error } = await supabase
+        .from("orders")
+        .delete()
+        .eq("id", orderId)
+        .eq("updated_at", targetOrder.updated_at)
+        .select("id")
+        .single();
+      if (error || data?.id !== orderId)
+        throw new Error("Removal could not be confirmed. Refresh orders and try again.");
 
       setOrders((prev) => prev.filter((ord) => ord.id !== orderId));
       setNotice(`Order ${orderNum} has been permanently deleted from database.`);
@@ -1241,15 +1259,15 @@ function ProductsAdminSection({ focus }: { focus: FocusItem }) {
     if (!files || files.length === 0) return;
     setSavingId(draft.id);
     try {
-      const uploadedUrls: string[] = [];
-      for (const file of Array.from(files)) {
-        const url = await uploadProductImage(draft.id, file);
-        uploadedUrls.push(url);
-      }
       const existing = draft.imagesText.split(/\r?\n/).filter(Boolean);
-      updateDraft(draft.id, {
-        imagesText: [...existing, ...uploadedUrls].join("\n"),
-      });
+      const batch = Array.from(files);
+      if (existing.length + batch.length > 10)
+        throw new Error("A product can have up to 10 photos.");
+      batch.forEach(photoExtension);
+      for (const file of batch) {
+        existing.push(await uploadProductImage(draft.id, file));
+        updateDraft(draft.id, { imagesText: existing.join("\n") });
+      }
       setStatusMsg("Images uploaded! Click 'Save Product' to commit changes.");
       setTimeout(() => setStatusMsg(null), 3000);
     } catch (err: unknown) {
@@ -1858,7 +1876,8 @@ function ProductsAdminSection({ focus }: { focus: FocusItem }) {
                             <Upload className="size-3" /> Upload Photo
                             <input
                               type="file"
-                              accept="image/*"
+                              accept={photoTypes}
+                              disabled={Boolean(savingId)}
                               multiple
                               className="hidden"
                               onChange={(e) => handleFileUpload(draft, e.target.files)}

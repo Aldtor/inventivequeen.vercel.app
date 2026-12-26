@@ -21,7 +21,13 @@ import {
 } from "lucide-react";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { useAuth } from "@/lib/auth";
-import { supabase, type DbOrder, type OrderStatus } from "@/lib/supabase";
+import type { OrderStatus } from "@/lib/supabase";
+import {
+  customerOrders,
+  canRemoveOrder,
+  removeCustomerOrder,
+  type CustomerOrder,
+} from "@/lib/customer-orders";
 import { getOrderItemImageUrl } from "@/lib/order-utils";
 import { addToCart } from "@/lib/cart";
 import logo from "@/assets/logo.png";
@@ -63,18 +69,18 @@ function getStepIndex(status: OrderStatus): number {
   }
 }
 
-function checkIsPaid(order: DbOrder): boolean {
+function checkIsPaid(order: CustomerOrder): boolean {
   return order.payment_status === "paid";
 }
 
-function checkIsCancelled(order: DbOrder): boolean {
+function checkIsCancelled(order: CustomerOrder): boolean {
   return order.status === "cancelled" || order.payment_status === "failed";
 }
 
 function OrdersPage() {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
-  const [orders, setOrders] = useState<DbOrder[]>([]);
+  const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [filterTab, setFilterTab] = useState<"all" | "active" | "cancelled">("all");
@@ -87,15 +93,9 @@ function OrdersPage() {
       return;
     }
     try {
-      const { data, error } = await supabase
-        .from("orders")
-        .select("*, order_items(*)")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
+      const data = await customerOrders(user.id);
       setLoadError(false);
-      setOrders(data || []);
+      setOrders(data);
     } catch (err) {
       setLoadError(true);
       console.error("Failed to load user orders:", err);
@@ -134,29 +134,13 @@ function OrdersPage() {
 
   const handleDeleteOrder = async (orderId: string) => {
     const targetOrder = orders.find((o) => o.id === orderId);
-    if (!targetOrder) return;
-
-    if (
-      checkIsPaid(targetOrder) ||
-      targetOrder.payment_status === "refunded" ||
-      !["pending", "cancelled"].includes(targetOrder.status)
-    ) {
-      alert("This order cannot be removed from history.");
-      return;
-    }
-
+    if (!user || !targetOrder || !canRemoveOrder(targetOrder)) return;
     if (!window.confirm("Remove this order from your history?")) {
       return;
     }
     setDeletingId(orderId);
     try {
-      const { error } = await supabase
-        .from("orders")
-        .delete()
-        .eq("id", orderId)
-        .select("id")
-        .single();
-      if (error) throw error;
+      if (!(await removeCustomerOrder(targetOrder, user.id))) throw new Error("Order unavailable");
       setOrders((prev) => prev.filter((o) => o.id !== orderId));
     } catch (err) {
       console.error("Failed to remove order:", err);
@@ -166,7 +150,7 @@ function OrdersPage() {
     }
   };
 
-  const handleRetryOrder = (order: DbOrder) => {
+  const handleRetryOrder = (order: CustomerOrder) => {
     if (order.order_items && order.order_items.length > 0) {
       order.order_items.forEach((item) => {
         addToCart(
@@ -451,15 +435,17 @@ function OrdersPage() {
                           >
                             <RefreshCw className="size-3.5" /> Re-order / Retry
                           </button>
-                          <button
-                            onClick={() => handleDeleteOrder(order.id)}
-                            disabled={deletingId === order.id}
-                            className="clay inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 active:scale-95 transition-all disabled:opacity-50"
-                            title="Remove this cancelled order from your list"
-                          >
-                            <Trash2 className="size-3.5" />
-                            {deletingId === order.id ? "Removing..." : "Remove"}
-                          </button>
+                          {canRemoveOrder(order) && (
+                            <button
+                              onClick={() => handleDeleteOrder(order.id)}
+                              disabled={deletingId === order.id}
+                              className="clay inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 active:scale-95 transition-all disabled:opacity-50"
+                              title="Remove this cancelled order from your list"
+                            >
+                              <Trash2 className="size-3.5" />
+                              {deletingId === order.id ? "Removing..." : "Remove"}
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

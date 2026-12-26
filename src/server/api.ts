@@ -1,6 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { sanitizeText, validatePincode, verifyRazorpaySignature } from "../lib/security.ts";
+import { sanitizeText, validatePincode } from "../lib/security.ts";
+import { readJson, apiError } from "./http.ts";
+import { verifyRazorpaySignature } from "./payment-signature.ts";
+import { limitAccount } from "./rate-limiter.ts";
 import { parsePrice } from "../lib/cart.ts";
 
 const textField = (limit: number) =>
@@ -101,19 +104,25 @@ async function gateway(config: Config, path: string, body?: unknown) {
 async function authenticated<T extends z.ZodTypeAny>(
   request: Request,
   env: unknown,
+  scope: "order" | "verify",
   schema: T,
   handle: (config: Config, userId: string, input: z.output<T>) => Promise<Response>,
 ) {
   if (request.method !== "POST") return fail("Method not allowed", 405);
   const token = request.headers.get("Authorization")?.match(/^Bearer (\S+)$/i)?.[1];
   if (!token) return fail("Please sign in again.", 401);
-  const input = schema.safeParse(await request.json().catch(() => null));
+  const body = await readJson(request);
+  if (!body.ok) return body.response;
+  const input = schema.safeParse(body.data);
   if (!input.success) return fail("Check your order details and try again.", 400);
   try {
     const config = configuration(env);
     if (!config) return unavailable();
     const { data, error } = await config.db.auth.getUser(token);
     if (error || !data.user) return fail("Please sign in again.", 401);
+    const retry = limitAccount(scope + ":" + data.user.id, scope === "order" ? 10 : 20);
+    if (retry)
+      return apiError(429, "Please wait before trying again.", { "Retry-After": String(retry) });
     return await handle(config, data.user.id, input.data);
   } catch {
     return unavailable();
@@ -144,7 +153,7 @@ async function discountFor(db: Config["db"], code: string, subtotal: number) {
 }
 
 export function handleCreateRazorpayOrder(request: Request, env?: unknown) {
-  return authenticated(request, env, checkoutInput, async (config, userId, input) => {
+  return authenticated(request, env, "order", checkoutInput, async (config, userId, input) => {
     const { db } = config;
     if (!(await isReady(config))) return unavailable();
     const ids = [...new Set(input.items.map((i) => i.id))];
@@ -220,7 +229,7 @@ export function handleCreateRazorpayOrder(request: Request, env?: unknown) {
 }
 
 export function handleVerifyPayment(request: Request, env?: unknown) {
-  return authenticated(request, env, paymentInput, async (config, userId, input) => {
+  return authenticated(request, env, "verify", paymentInput, async (config, userId, input) => {
     const { data: order, error } = await config.db
       .from("orders")
       .select("id,razorpay_order_id,amount_total,payment_id,payment_status,status")

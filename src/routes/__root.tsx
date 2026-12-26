@@ -5,6 +5,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useLocation,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -15,8 +16,9 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 
 import { RoyalNotFoundContent } from "./404";
 import { SiteLayout } from "../components/site/SiteLayout";
-import { AuthProvider } from "../lib/auth";
-import { ProductsProvider } from "../lib/cms-products";
+import { useAuth } from "../lib/auth";
+import { AuthProvider } from "../lib/auth-provider";
+import { ProductsProvider } from "../lib/products-provider";
 import { QueenieHost } from "../components/site/QueenieChat";
 import { Toaster } from "../components/ui/sonner";
 
@@ -123,6 +125,16 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+// Reset account-specific forms and pending requests on an identity change.
+// The shop, product catalogue and cart survive routine token refreshes.
+function AccountOutlet() {
+  const { user } = useAuth();
+  const privateView = useLocation({
+    select: ({ pathname }) => /^\/(admin|profile|orders|success|checkout)\/?$/.test(pathname),
+  });
+  return <Outlet key={privateView ? (user?.id ?? "guest") : "public"} />;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const initialRows = Route.useLoaderData();
@@ -131,9 +143,8 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <ProductsProvider initialRows={initialRows}>
-          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
           <QueenieHost>
-            <Outlet />
+            <AccountOutlet />
           </QueenieHost>
           <Toaster position="top-center" richColors closeButton />
         </ProductsProvider>

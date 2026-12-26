@@ -1,36 +1,11 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { fetchStorefront, type CmsProductRow } from "./catalog";
 import type { Product, ProductType } from "@/lib/products";
 import { useAuth } from "@/lib/auth";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
-
-type ProductInput = Product & {
-  isActive?: boolean;
-  sortOrder?: number;
-};
-
-interface ProductsContextValue {
-  products: Product[];
-  adminProducts: Product[];
-  loading: boolean;
-  error: string;
-  refreshProducts: () => Promise<void>;
-  saveProduct: (product: ProductInput) => Promise<void>;
-  deleteProduct: (id: string) => Promise<void>;
-  uploadProductImage: (productId: string, file: File) => Promise<string>;
-  generateProductId: (type: ProductType) => Promise<string>;
-}
-
-const ProductsContext = createContext<ProductsContextValue | null>(null);
+import { photoExtension } from "./product-photo";
+import { ProductsContext, type ProductInput } from "./cms-products";
 
 function rowToProduct(row: CmsProductRow): Product {
   const images = row.images?.filter(Boolean) ?? [];
@@ -188,54 +163,71 @@ export function ProductsProvider({
   );
   const products = useMemo(() => mergeProducts(publicRows), [publicRows]);
 
+  const requireEditor = useCallback(() => {
+    if (!editor) throw new Error("Sign in as a shop administrator to edit products.");
+  }, [editor]);
+
   const saveProduct = useCallback(
     async (product: ProductInput) => {
+      requireEditor();
       const row = productToRow(product);
-      const { error: saveError } = await supabase
-        .from("cms_products")
-        .upsert(row, { onConflict: "id" });
-      if (saveError) throw new Error(saveError.message);
+      const table = supabase.from("cms_products");
+      // Never overwrite an existing product if a new draft has a duplicate ID.
+      const change = product.isCmsProduct ? table.update(row).eq("id", row.id) : table.insert(row);
+      const { data, error } = await change.select("id").single();
+      if (error?.code === "23505") throw new Error("This product ID is already in use.");
+      if (error || data?.id !== row.id)
+        throw new Error("Save could not be confirmed. Refresh the catalogue and retry.");
       await refreshProducts();
     },
-    [refreshProducts],
+    [requireEditor, refreshProducts],
   );
 
   const deleteProduct = useCallback(
     async (id: string) => {
-      const { error: deleteError } = await supabase.from("cms_products").delete().eq("id", id);
-      if (deleteError) throw new Error(deleteError.message);
+      requireEditor();
+      const { data, error } = await supabase
+        .from("cms_products")
+        .delete()
+        .eq("id", id)
+        .select("id")
+        .single();
+      if (error || data?.id !== id)
+        throw new Error("Removal could not be confirmed. Refresh the catalogue and retry.");
       await refreshProducts();
     },
-    [refreshProducts],
+    [requireEditor, refreshProducts],
   );
 
-  const generateProductId = useCallback(async (type: ProductType) => {
-    try {
-      const { data, error: idError } = await supabase.rpc("reserve_product_id", {
-        product_type: type,
+  const generateProductId = useCallback(
+    async (type: ProductType) => {
+      requireEditor();
+      const { data, error } = await supabase.rpc("reserve_product_id", { product_type: type });
+      if (error || typeof data !== "string" || !data.trim()) {
+        throw new Error("Could not reserve a product number. Try again.");
+      }
+      return data;
+    },
+    [requireEditor],
+  );
+
+  const uploadProductImage = useCallback(
+    async (productId: string, file: File) => {
+      requireEditor();
+      const extension = photoExtension(file);
+      const cleanId = productId.replace(/[^a-z0-9-]/gi, "-").toLowerCase();
+      const path = cleanId + "/" + crypto.randomUUID() + "." + extension;
+      const bucket = supabase.storage.from("cms-images");
+      const { error } = await bucket.upload(path, file, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: file.type,
       });
-      if (!idError && typeof data === "string") return data;
-    } catch {
-      // Fallback
-    }
-    const prefix = type.slice(0, 3).toUpperCase();
-    return `IQ-${prefix}-${Date.now().toString().slice(-4)}`;
-  }, []);
-
-  const uploadProductImage = useCallback(async (productId: string, file: File) => {
-    const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
-    const cleanId = productId.replace(/[^a-z0-9-]/gi, "-").toLowerCase();
-    const path = `${cleanId}/${Date.now()}.${extension}`;
-    const { error: uploadError } = await supabase.storage.from("cms-images").upload(path, file, {
-      cacheControl: "3600",
-      upsert: false,
-    });
-
-    if (uploadError) throw new Error(uploadError.message);
-
-    const { data } = supabase.storage.from("cms-images").getPublicUrl(path);
-    return data.publicUrl;
-  }, []);
+      if (error) throw new Error("The photo could not be uploaded. Please try again.");
+      return bucket.getPublicUrl(path).data.publicUrl;
+    },
+    [requireEditor],
+  );
 
   const value = useMemo(
     () => ({
@@ -263,29 +255,4 @@ export function ProductsProvider({
   );
 
   return <ProductsContext.Provider value={value}>{children}</ProductsContext.Provider>;
-}
-
-export function useProducts() {
-  const context = useContext(ProductsContext);
-  if (!context) {
-    return {
-      products: [],
-      adminProducts: [],
-      loading: false,
-      error: "",
-      refreshProducts: async () => undefined,
-      saveProduct: async () => {
-        throw new Error("Product CMS is not ready.");
-      },
-      deleteProduct: async () => {
-        throw new Error("Product CMS is not ready.");
-      },
-      uploadProductImage: async () => {
-        throw new Error("Product image uploads are not ready.");
-      },
-      generateProductId: async (type: ProductType) =>
-        `IQ-${type.slice(0, 3).toUpperCase()}-${Date.now().toString().slice(-4)}`,
-    } satisfies ProductsContextValue;
-  }
-  return context;
 }

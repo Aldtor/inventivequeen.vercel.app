@@ -6,7 +6,7 @@ const FALLBACK_SUPABASE_URL = "https://fsttdvcntqlhnjdhogic.supabase.co";
 const FALLBACK_SUPABASE_KEY =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZzdHRkdmNudHFsaG5qZGhvZ2ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyMzM3NDEsImV4cCI6MjA4OTgwOTc0MX0.x_TD4obU3gD4gpMUXhvYOxrbkUix_z5LVjt1vQq8tW4";
 
-const supabaseUrl =
+export const supabaseUrl =
   (typeof process !== "undefined" && process.env?.["VITE_SUPABASE_URL"]) ||
   metaEnv?.["VITE_SUPABASE_URL"] ||
   FALLBACK_SUPABASE_URL;

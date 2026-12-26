@@ -110,7 +110,10 @@ test("checkout requires authoritative prices, capture and a persisted confirmati
   const post = (params, auth = true) =>
     new Request("https://shop.invalid/", {
       method: "POST",
-      headers: auth ? { Authorization: "Bearer fixture" } : {},
+      headers: {
+        "Content-Type": "application/json",
+        ...(auth ? { Authorization: "Bearer fixture" } : {}),
+      },
       body: JSON.stringify(params),
     });
   const create = (params) => handleCreateRazorpayOrder(post(params), env);

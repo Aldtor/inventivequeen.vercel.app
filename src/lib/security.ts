@@ -2,7 +2,7 @@
  * Inventive Queen Security & Validation Utility
  *
  * Centralized security functions for input sanitization, safe redirects,
- * cryptographic verification, and format validation.
+ * and format validation.
  */
 
 /**
@@ -38,26 +38,6 @@ export function sanitizeText(input: unknown, maxLength: number = 1000): string {
 }
 
 /**
- * Recursively sanitizes strings in an object or array.
- */
-export function sanitizeObject<T>(input: T, maxStringLength = 1000): T {
-  if (typeof input === "string") {
-    return sanitizeText(input, maxStringLength) as unknown as T;
-  }
-  if (Array.isArray(input)) {
-    return input.map((item) => sanitizeObject(item, maxStringLength)) as unknown as T;
-  }
-  if (input !== null && typeof input === "object") {
-    const output: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(input)) {
-      output[key] = sanitizeObject(value, maxStringLength);
-    }
-    return output as T;
-  }
-  return input;
-}
-
-/**
  * Validates a 10-digit Indian mobile number.
  */
 export function validatePhone(phone: unknown): boolean {
@@ -80,95 +60,32 @@ export function validatePincode(pincode: unknown): boolean {
  * Validates that a redirect URL is strictly an internal, relative path.
  * Prevents Open Redirect phishing attacks (e.g., /login?redirect=https://attacker.com).
  */
-export function getSafeRedirectUrl(url: unknown, defaultUrl: string = "/checkout"): string {
-  if (typeof url !== "string" || !url) {
-    return defaultUrl;
-  }
-
-  const trimmed = url.trim();
-
-  // Must start with a single slash, not double slash // (protocol relative) or /\ (backslash bypass)
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
-    return defaultUrl;
-  }
-
-  // Reject anything containing colon before slash (e.g., "javascript:", "data:", "http:")
-  const firstSlashIndex = trimmed.indexOf("/");
-  const firstColonIndex = trimmed.indexOf(":");
-  if (firstColonIndex !== -1 && firstColonIndex < firstSlashIndex) {
-    return defaultUrl;
-  }
-
-  // Reject known pseudo-protocols or external patterns
-  if (/(?:javascript|data|vbscript):/i.test(trimmed)) {
-    return defaultUrl;
-  }
-
-  return trimmed;
-}
-
-/**
- * Timing-safe buffer comparison to prevent timing attacks during HMAC signature verification.
- */
-function timingSafeEqualStrings(a: string, b: string): boolean {
-  if (a.length !== b.length) {
-    return false;
-  }
-
-  let result = 0;
-  for (let i = 0; i < a.length; i++) {
-    result |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return result === 0;
-}
-
-/**
- * Cryptographic HMAC-SHA256 signature verification for Razorpay payments.
- * Compatible with Node.js crypto and Web Crypto environments.
- */
-export async function verifyRazorpaySignature(
-  orderId: string,
-  paymentId: string,
-  signature: string,
-  secret: string,
-): Promise<boolean> {
-  if (!orderId || !paymentId || !signature || !secret) {
-    return false;
-  }
-
+function internalPath(input: unknown): string | null {
+  if (typeof input !== "string" || !input.startsWith("/") || /[\p{Cc}\\]/u.test(input)) return null;
   try {
-    const data = `${orderId}|${paymentId}`;
-    const encoder = new TextEncoder();
-    const keyData = encoder.encode(secret);
-    const messageData = encoder.encode(data);
-
-    const subtle = globalThis.crypto?.subtle;
-    if (!subtle) {
-      console.error("Web Crypto API is not available in this environment.");
-      return false;
-    }
-
-    const cryptoKey = await subtle.importKey(
-      "raw",
-      keyData,
-      { name: "HMAC", hash: "SHA-256" },
-      false,
-      ["sign"],
-    );
-
-    const signatureBuffer = await subtle.sign("HMAC", cryptoKey, messageData);
-    const hashArray = Array.from(new Uint8Array(signatureBuffer));
-    const expectedSignature = hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
-
-    return timingSafeEqualStrings(expectedSignature.toLowerCase(), signature.toLowerCase());
-  } catch (err) {
-    console.error("Signature verification error:", err);
-    return false;
+    const base = "https://shop.invalid";
+    const parsed = new URL(input, base);
+    const path = decodeURIComponent(parsed.pathname);
+    if (
+      parsed.origin !== base ||
+      input.startsWith("//") ||
+      path.startsWith("//") ||
+      /[\p{Cc}\\]/u.test(path) ||
+      /^\/login\/?$/i.test(path)
+    )
+      return null;
+    return parsed.pathname + parsed.search + parsed.hash;
+  } catch {
+    return null;
   }
 }
 
+export function getSafeRedirectUrl(url: unknown, defaultUrl = "/checkout"): string {
+  return internalPath(url) ?? internalPath(defaultUrl) ?? "/checkout";
+}
+
 /**
- * Validates password strength against modern OWASP criteria:
+ * Validates the shop password requirements:
  * - At least 8 characters
  * - At least 1 uppercase letter
  * - At least 1 lowercase letter

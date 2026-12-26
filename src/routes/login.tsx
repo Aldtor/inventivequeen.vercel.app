@@ -50,10 +50,9 @@ function LoginPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  // If already logged in, redirect
-  if (user) {
-    navigate({ href: redirectPath });
-  }
+  useEffect(() => {
+    if (user) void navigate({ href: redirectPath, replace: true });
+  }, [user, navigate, redirectPath]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -67,7 +66,7 @@ function LoginPage() {
       const hashParams = new URLSearchParams(hash.replace(/^#/, ""));
       const errorDesc = hashParams.get("error_description");
       if (errorDesc) {
-        setErrorMsg(decodeURIComponent(errorDesc.replace(/\+/g, " ")));
+        setErrorMsg("The sign-in link could not be used. Please request a new link.");
       }
     }
   }, [search.verified]);
@@ -85,8 +84,6 @@ function LoginPage() {
           password,
         });
         if (error) throw error;
-
-        navigate({ href: redirectPath });
       } else {
         const cleanName = sanitizeText(fullName, 100);
         const cleanPhone = phone.replace(/[^\d]/g, "");
@@ -121,8 +118,7 @@ function LoginPage() {
         });
         if (error) throw error;
 
-        // Upsert profile in Supabase profiles table if user is created
-        if (data.user) {
+        if (data.session && data.user) {
           await supabase.from("profiles").upsert({
             id: data.user.id,
             email: email.trim(),
@@ -131,9 +127,7 @@ function LoginPage() {
           });
         }
 
-        if (data.session) {
-          navigate({ href: redirectPath });
-        } else {
+        if (!data.session) {
           setSuccessMsg("Account created! Please check your email to verify or sign in.");
           setMode("signin");
         }

@@ -39,7 +39,13 @@ import {
 import { toast } from "sonner";
 import { INSTAGRAM_URL, SiteLayout } from "@/components/site/SiteLayout";
 import { useAuth } from "@/lib/auth";
-import { supabase, type DbOrder, type OrderStatus } from "@/lib/supabase";
+import { supabase, type OrderStatus } from "@/lib/supabase";
+import {
+  customerOrders,
+  canRemoveOrder,
+  removeCustomerOrder,
+  type CustomerOrder,
+} from "@/lib/customer-orders";
 import { sanitizeText, validatePasswordStrength, validatePhone } from "@/lib/security";
 import { DEFAULT_COUPONS, type Coupon } from "@/lib/cms-coupons";
 import { getOrderItemImageUrl } from "@/lib/order-utils";
@@ -188,7 +194,7 @@ function ProfilePage() {
   const [resetEmailSent, setResetEmailSent] = useState(false);
 
   // Orders state
-  const [orders, setOrders] = useState<DbOrder[]>([]);
+  const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
 
   // UI state
@@ -244,14 +250,8 @@ function ProfilePage() {
     if (!user) return;
     setLoadingOrders(true);
     try {
-      const { data, error } = await supabase
-        .from("orders")
-        .select("*, order_items(*)")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      setOrders(data || []);
+      const data = await customerOrders(user.id);
+      setOrders(data);
     } catch (err: unknown) {
       console.error("Failed to load orders for profile:", err);
     } finally {
@@ -1405,25 +1405,31 @@ function ProfilePage() {
                                   <AlertCircle className="size-4 text-amber-600 shrink-0" />
                                   <span>Payment was cancelled or not completed.</span>
                                 </div>
-                                <button
-                                  onClick={async () => {
-                                    if (
-                                      window.confirm(
-                                        "Remove this incomplete order from your history?",
+                                {canRemoveOrder(order) && (
+                                  <button
+                                    onClick={async () => {
+                                      if (
+                                        !user ||
+                                        !window.confirm(
+                                          "Remove this incomplete order from your history?",
+                                        )
                                       )
-                                    ) {
-                                      await supabase
-                                        .from("order_items")
-                                        .delete()
-                                        .eq("order_id", order.id);
-                                      await supabase.from("orders").delete().eq("id", order.id);
-                                      setOrders((prev) => prev.filter((o) => o.id !== order.id));
-                                    }
-                                  }}
-                                  className="text-[11px] font-bold text-rose-700 hover:text-rose-900 inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-lg border border-rose-200 shadow-xs transition-colors shrink-0"
-                                >
-                                  <Trash2 className="size-3" /> Remove
-                                </button>
+                                        return;
+                                      try {
+                                        if (!(await removeCustomerOrder(order, user.id)))
+                                          throw new Error("Order unavailable");
+                                        setOrders((prev) => prev.filter((o) => o.id !== order.id));
+                                      } catch {
+                                        toast.error(
+                                          "Could not remove this order. Refresh your order history.",
+                                        );
+                                      }
+                                    }}
+                                    className="text-[11px] font-bold text-rose-700 hover:text-rose-900 inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-lg border border-rose-200 shadow-xs transition-colors shrink-0"
+                                  >
+                                    <Trash2 className="size-3" /> Remove
+                                  </button>
+                                )}
                               </div>
                             )}
 
