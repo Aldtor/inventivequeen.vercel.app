@@ -11,22 +11,33 @@ export interface CartItem {
 const CART_STORAGE_KEY = "inventive_queen_cart_v1";
 
 export function parsePrice(priceStr: string): number {
-  if (!priceStr) return 0;
-  const match = priceStr.match(/[\d,]+/);
-  if (match) {
-    const num = parseInt(match[0].replace(/,/g, ""), 10);
-    return isNaN(num) ? 0 : num;
-  }
-  return 0;
+  const match = String(priceStr || "")
+    .trim()
+    .match(/^(?:₹|INR|Rs\.?)?\s*(\d[\d,]*(?:\.\d{1,2})?)$/i);
+  if (!match) return 0;
+  const amount = Number(match[1]!.replace(/,/g, ""));
+  return Number.isFinite(amount) ? amount : 0;
 }
 
 export function getCart(): CartItem[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(CART_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch (e) {
-    console.error("Failed to load cart", e);
+    const rows = raw ? JSON.parse(raw) : [];
+    return Array.isArray(rows)
+      ? rows.filter(
+          (item) =>
+            item &&
+            typeof item.id === "string" &&
+            typeof item.name === "string" &&
+            Number.isFinite(item.numericPrice) &&
+            item.numericPrice >= 0 &&
+            Number.isInteger(item.quantity) &&
+            item.quantity > 0 &&
+            (item.note == null || typeof item.note === "string"),
+        )
+      : [];
+  } catch {
     return [];
   }
 }
@@ -36,39 +47,40 @@ export function saveCart(items: CartItem[]): void {
   try {
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
     window.dispatchEvent(new Event("cart-updated"));
-  } catch (e) {
-    console.error("Failed to save cart", e);
+  } catch {
+    console.error("Failed to save cart");
   }
 }
 
-export function addToCart(item: Omit<CartItem, "quantity">, quantity: number = 1): void {
+type Line = Pick<CartItem, "id" | "note">;
+export function lineKey(item: Line) {
+  return JSON.stringify([item.id, item.note?.trim() || ""]);
+}
+
+export function addToCart(item: Omit<CartItem, "quantity">, quantity = 1): void {
+  if (!Number.isInteger(quantity) || quantity < 1) return;
   const cart = getCart();
-  const existingIndex = cart.findIndex((i) => (item.id ? i.id === item.id : i.name === item.name));
-  if (existingIndex > -1 && cart[existingIndex]) {
-    cart[existingIndex].quantity += quantity;
+  const existing = cart.find((i) => lineKey(i) === lineKey(item));
+  if (existing) {
+    Object.assign(existing, item, { quantity: Math.min(99, existing.quantity + quantity) });
   } else {
-    cart.push({ ...item, quantity });
+    cart.push({ ...item, quantity: Math.min(99, quantity) });
   }
   saveCart(cart);
 }
 
-export function updateCartQuantity(id: string, quantity: number): void {
+export function updateCartQuantity(line: Line, quantity: number): void {
+  if (quantity <= 0) return removeFromCart(line);
   const cart = getCart();
-  if (quantity <= 0) {
-    const filtered = cart.filter((i) => i.id !== id);
-    saveCart(filtered);
-  } else {
-    const item = cart.find((i) => i.id === id);
-    if (item) {
-      item.quantity = quantity;
-      saveCart(cart);
-    }
+  const item = cart.find((i) => lineKey(i) === lineKey(line));
+  if (item && Number.isInteger(quantity)) {
+    item.quantity = Math.min(99, quantity);
+    saveCart(cart);
   }
 }
 
-export function removeFromCart(id: string): void {
-  const cart = getCart().filter((i) => i.id !== id);
-  saveCart(cart);
+export function removeFromCart(line: Line): void {
+  saveCart(getCart().filter((i) => lineKey(i) !== lineKey(line)));
 }
 
 export function clearCart(): void {

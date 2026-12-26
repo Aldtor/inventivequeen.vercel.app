@@ -22,11 +22,16 @@ import { SiteLayout } from "@/components/site/SiteLayout";
 import {
   clearCart,
   getCart,
-  getCartTotal,
+  lineKey,
+  parsePrice,
   removeFromCart,
   updateCartQuantity,
   type CartItem,
 } from "@/lib/cart";
+import { useCheckoutStatus } from "@/lib/checkout-status";
+import { useProducts } from "@/lib/cms-products";
+import { RequestMessage } from "@/components/site/RequestMessage";
+import queenie from "@/assets/queenie.webp";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { useCoupons, type Coupon } from "@/lib/cms-coupons";
@@ -36,7 +41,7 @@ export const Route = createFileRoute("/checkout")({
   component: CheckoutPage,
   head: () => ({
     meta: [
-      { title: "Royal Checkout & Payment — Inventive Queen" },
+      { title: "Basket & checkout — Inventive Queen" },
       {
         name: "description",
         content: "Secure checkout for handmade crochet dolls, plushies and everlasting bouquets.",
@@ -89,8 +94,15 @@ function loadRazorpayScript(): Promise<boolean> {
     const script = document.createElement("script");
     script.src = "https://checkout.razorpay.com/v1/checkout.js";
     script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
+    const timer = window.setTimeout(() => resolve(false), 15000);
+    script.onload = () => {
+      window.clearTimeout(timer);
+      resolve(true);
+    };
+    script.onerror = () => {
+      window.clearTimeout(timer);
+      resolve(false);
+    };
     document.body.appendChild(script);
   });
 }
@@ -99,8 +111,32 @@ function CheckoutPage() {
   const navigate = useNavigate();
   const { user, profile, loading: authLoading } = useAuth();
 
-  const [cart, setCart] = useState<CartItem[]>([]);
-  const [cartTotal, setCartTotal] = useState(0);
+  const { available, check } = useCheckoutStatus();
+  const { products, loading, error, refreshProducts } = useProducts();
+  const [reviewing, setReviewing] = useState("");
+  const [snapshot, setCart] = useState<CartItem[]>([]);
+  const cart = snapshot.map((item) => {
+    const product = products.find((p) => p.id === item.id);
+    if (!product) return item;
+    const price = product.sellingPrice || product.price;
+    return {
+      ...item,
+      name: product.name,
+      price,
+      numericPrice: parsePrice(price),
+      image: product.images[0] || item.image,
+    };
+  });
+  const knownPrices =
+    !error &&
+    !loading &&
+    cart.every((i) => i.numericPrice > 0 && products.some((p) => p.id === i.id));
+  const ready = knownPrices && available === true;
+  const cartTotal = cart.reduce((sum, i) => sum + i.numericPrice * i.quantity, 0);
+  const quote = [
+    "Hello Inventive Queen! Could you confirm the price and timing for these designs?",
+    ...cart.map((i) => i.quantity + " × " + i.name + (i.note ? " — " + i.note : "")),
+  ].join("\n");
 
   // Address form fields
   const [customerName, setCustomerName] = useState("");
@@ -171,18 +207,15 @@ function CheckoutPage() {
     setCouponError(null);
   };
 
-  // Sync cart from LocalStorage
-  const refreshCart = () => {
-    const items = getCart();
-    setCart(items);
-    setCartTotal(getCartTotal());
-  };
-
   useEffect(() => {
-    refreshCart();
-    const handleCartUpdate = () => refreshCart();
-    window.addEventListener("cart-updated", handleCartUpdate);
-    return () => window.removeEventListener("cart-updated", handleCartUpdate);
+    const refresh = () => setCart(getCart());
+    refresh();
+    window.addEventListener("cart-updated", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("cart-updated", refresh);
+      window.removeEventListener("storage", refresh);
+    };
   }, []);
 
   // Pre-fill customer details and saved address vault from profile when logged in
@@ -280,7 +313,7 @@ function CheckoutPage() {
     }
 
     const cleanPhone = phone.replace(/[^\d]/g, "");
-    if (!validatePhone(cleanPhone)) {
+    if (cleanPhone.length !== 10 || !validatePhone(cleanPhone)) {
       setPaymentError("Please enter a valid 10-digit mobile phone number for delivery updates.");
       return;
     }
@@ -300,312 +333,118 @@ function CheckoutPage() {
 
     const safeGiftNote = sanitizeText(giftNote, 500);
 
+    if (!ready || paying || reviewing) return;
     setPaying(true);
-
     try {
-      const razorpayLoaded = await loadRazorpayScript();
-      if (!razorpayLoaded) {
-        throw new Error(
-          "Could not initialize Razorpay checkout. Please check internet connection.",
-        );
-      }
-
-      const randomSuffix =
-        typeof crypto !== "undefined" && crypto.getRandomValues
-          ? Array.from(crypto.getRandomValues(new Uint8Array(3)))
-              .map((b) => b.toString(16).padStart(2, "0"))
-              .join("")
-              .toUpperCase()
-          : Math.random().toString(36).substring(2, 8).toUpperCase();
-      const orderNumber = `IQ-${Date.now().toString().slice(-8)}-${randomSuffix}`;
-      const fullAddress = `${safeStreet}, ${safeCity}`;
-
-      // 1. Insert order into Supabase with sanitized details
-      const { data: orderData, error: orderError } = await supabase
-        .from("orders")
-        .insert({
-          order_number: orderNumber,
-          user_id: user.id,
-          customer_name: safeCustomerName,
-          phone: cleanPhone,
-          address: fullAddress,
-          pincode: cleanPincode,
-          gift_note: safeGiftNote || null,
-          admin_notes: appliedCoupon
-            ? `Coupon Applied: ${appliedCoupon.code} (-₹${discountAmount})`
-            : null,
-          status: "pending",
-          payment_status: "pending",
-          amount_total: payableTotal,
-        })
-        .select()
-        .single();
-
-      if (orderError || !orderData) {
-        console.error("Supabase order insert error:", orderError);
-        throw new Error("Failed to create order. " + (orderError?.message || ""));
-      }
-
-      // 2. Insert order items
-      const itemsToInsert = cart.map((item) => ({
-        order_id: orderData.id,
-        product_id: sanitizeText(item.id, 50),
-        product_name: sanitizeText(item.name, 100),
-        price_text: item.price,
-        unit_price: item.numericPrice,
-        quantity: Math.max(1, Math.min(99, item.quantity)),
-        image_url: item.image,
-      }));
-
-      const { error: itemsError } = await supabase.from("order_items").insert(itemsToInsert);
-      if (itemsError) {
-        console.warn("Could not insert order items:", itemsError);
-      }
-
-      // 3. Pre-create order on backend Razorpay API
-      let serverRazorpayOrderId: string | undefined;
-      try {
-        const orderRes = await fetch("/api/create-razorpay-order", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            amount: Math.round(payableTotal * 100),
-            currency: "INR",
-            receipt: orderNumber,
-            order_id: orderData.id,
-          }),
-        });
-
-        if (orderRes.ok) {
-          const orderJson = await orderRes.json();
-          if (orderJson?.order_id) {
-            serverRazorpayOrderId = orderJson.order_id;
-          }
-        }
-      } catch (createErr) {
-        console.warn(
-          "Could not initialize server Razorpay order, proceeding with standard checkout:",
-          createErr,
-        );
-      }
-
-      // 4. Razorpay configuration (from environment variable)
-      const metaEnv = (import.meta as unknown as { env?: Record<string, string> }).env;
-      const razorpayKey =
-        metaEnv?.["VITE_RAZORPAY_KEY_ID"] ||
-        (typeof process !== "undefined" &&
-          (process.env?.["VITE_RAZORPAY_KEY_ID"] || process.env?.["RAZORPAY_KEY_ID"])) ||
-        "rzp_live_TYUEKLyErpyGRl";
-
-      let paymentFinalized = false;
-
-      const razorpayOptions: Record<string, unknown> = {
-        key: razorpayKey,
-        amount: Math.round(payableTotal * 100), // in paise
-        currency: "INR",
-        name: "Inventive Queen",
-        description: `Order #${orderNumber} (${cart.length} item${cart.length > 1 ? "s" : ""})`,
-        image: "https://inventivequeen.com/favicon.png",
-        order_id: serverRazorpayOrderId || undefined,
-        prefill: {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Please sign in again.");
+      if (!(await loadRazorpayScript()) || !window.Razorpay)
+        throw new Error("Razorpay didn’t load. Check your connection and try again.");
+      const headers = { "Content-Type": "application/json", Authorization: "Bearer " + token };
+      const response = await fetch("/api/create-razorpay-order", {
+        signal: AbortSignal.timeout(30000),
+        method: "POST",
+        headers,
+        body: JSON.stringify({
           name: safeCustomerName,
-          email: user.email || "",
-          contact: cleanPhone,
-        },
-        theme: {
-          color: "#7c3aed",
-        },
+          phone: cleanPhone,
+          address: safeStreet + ", " + safeCity,
+          pincode: cleanPincode,
+          gift: safeGiftNote,
+          coupon: appliedCoupon?.code,
+          items: cart.map(({ id, quantity, note }) => ({ id, quantity, note })),
+          amount: Math.round(payableTotal * 100),
+        }),
+      });
+      const order = await response.json();
+      if (
+        !response.ok ||
+        !order.id ||
+        !order.order_id ||
+        !order.key ||
+        order.currency !== "INR" ||
+        order.amount !== Math.round(payableTotal * 100)
+      ) {
+        if (response.status === 409) void refreshProducts();
+        if (response.status === 503) check();
+        throw new Error(order.error || "Can’t open checkout right now. Your basket is saved.");
+      }
+      let returned = false;
+      const payment = new window.Razorpay({
+        key: order.key,
+        order_id: order.order_id,
+        amount: order.amount,
+        currency: order.currency,
+        name: "Inventive Queen",
+        description: "Order " + order.order_number,
+        image: window.location.origin + "/favicon.png",
+        prefill: { name: safeCustomerName, email: user.email || "", contact: cleanPhone },
+        theme: { color: "#7843a3" },
         modal: {
-          ondismiss: async () => {
-            // If payment was already completed, do NOT mark as cancelled
-            if (paymentFinalized) {
-              return;
-            }
+          ondismiss: () => {
+            if (returned) return;
             setPaying(false);
             setPaymentError(
-              "Payment checkout was closed or cancelled. Your cart items are still saved so you can retry whenever you are ready.",
+              "Checkout closed. Your basket is saved. If you paid, check My orders before trying again.",
             );
-            try {
-              await supabase
-                .from("orders")
-                .update({
-                  status: "cancelled",
-                  payment_status: "failed",
-                  admin_notes: "Cancelled by customer before payment completion",
-                })
-                .eq("id", orderData.id);
-            } catch (dismissErr) {
-              console.warn("Could not mark order cancelled on dismiss:", dismissErr);
-            }
           },
         },
-        handler: async (response: RazorpaySuccessResponse) => {
-          paymentFinalized = true;
-          setPaying(true);
-
+        handler: async (result: RazorpaySuccessResponse) => {
+          if (returned) return;
+          returned = true;
+          setReviewing(order.order_number);
           try {
-            let isDbUpdated = false;
-
-            // 1. Fetch user's session token to pass to backend verification
-            const { data: sessionData } = await supabase.auth.getSession();
-            const accessToken = sessionData.session?.access_token;
-
-            // 2. Cryptographic signature verification via backend API
-            try {
-              const verifyRes = await fetch("/api/verify-payment", {
+            if (result.razorpay_order_id !== order.order_id || !result.razorpay_signature) return;
+            const verify = () =>
+              fetch("/api/verify-payment", {
+                signal: AbortSignal.timeout(20000),
                 method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-                },
+                headers,
                 body: JSON.stringify({
-                  razorpay_order_id: response.razorpay_order_id || serverRazorpayOrderId || "",
-                  razorpay_payment_id: response.razorpay_payment_id,
-                  razorpay_signature: response.razorpay_signature || "",
-                  order_id: orderData.id,
-                  user_id: user.id,
+                  order_id: order.id,
+                  razorpay_order_id: result.razorpay_order_id,
+                  razorpay_signature: result.razorpay_signature,
+                  razorpay_payment_id: result.razorpay_payment_id,
                 }),
               });
-
-              if (verifyRes.ok) {
-                const verifyJson = (await verifyRes.json()) as {
-                  success?: boolean;
-                  db_updated?: boolean;
-                };
-                if (verifyJson.success && verifyJson.db_updated) {
-                  isDbUpdated = true;
-                }
-              }
-            } catch (apiErr) {
-              console.warn(
-                "Backend verification endpoint call failed, continuing with direct client RPC:",
-                apiErr,
-              );
+            let verified = await verify();
+            // Capture can finish just after the Checkout callback. Recheck the same payment only.
+            for (const wait of [1500, 3500]) {
+              if (verified.status !== 409) break;
+              await new Promise((resolve) => setTimeout(resolve, wait));
+              verified = await verify();
             }
-
-            // 3. Database confirmation via Security Definer RPC (always run if server didn't confirm db update)
-            if (!isDbUpdated) {
-              try {
-                const { data: rpcOk, error: rpcErr } = await supabase.rpc("confirm_order_payment", {
-                  p_order_id: orderData.id,
-                  p_payment_id: response.razorpay_payment_id || "captured",
-                  p_user_id: user.id,
-                });
-
-                if (!rpcErr && rpcOk) {
-                  isDbUpdated = true;
-                } else {
-                  console.warn("Client RPC confirm_order_payment result:", { rpcOk, rpcErr });
-                }
-              } catch (rpcEx) {
-                console.warn("Client RPC confirm_order_payment exception:", rpcEx);
-              }
-            }
-
-            // 4. Safety verification: verify order status directly in database
-            try {
-              const { data: verifiedOrder } = await supabase
-                .from("orders")
-                .select("id, payment_status, status")
-                .eq("id", orderData.id)
-                .maybeSingle();
-
-              if (verifiedOrder && verifiedOrder.payment_status !== "paid") {
-                await supabase
-                  .from("orders")
-                  .update({
-                    payment_status: "paid",
-                    status: "confirmed",
-                    payment_id: response.razorpay_payment_id || "captured",
-                  })
-                  .eq("id", orderData.id);
-              }
-            } catch (checkErr) {
-              console.warn("Safety order verification check:", checkErr);
-            }
-
-            // Record successful confirmation in session storage as safety net for /success and /orders
-            try {
-              sessionStorage.setItem(
-                `iq_paid_order_${orderData.id}`,
-                JSON.stringify({
-                  orderNumber,
-                  paymentId: response.razorpay_payment_id,
-                  timestamp: Date.now(),
-                }),
-              );
-            } catch {
-              // Ignore storage quota
-            }
-
-            // Clear local cart on verified payment
-            clearCart();
-
-            // Redirect to celebration page
-            navigate({
+            const receipt = verified.ok && (await verified.json());
+            if (
+              receipt?.verified !== true ||
+              receipt?.db_updated !== true ||
+              receipt?.success !== true
+            )
+              return;
+            if (JSON.stringify(getCart()) === JSON.stringify(snapshot)) clearCart();
+            void navigate({
               to: "/success",
-              search: {
-                orderId: orderData.id,
-                orderNumber: orderNumber,
-              },
+              search: { orderId: order.id, orderNumber: order.order_number },
             });
-          } catch (verificationErr: unknown) {
-            console.error("Payment confirmation failed:", verificationErr);
-            const msg =
-              verificationErr instanceof Error
-                ? verificationErr.message
-                : "Payment could not be finalized. Please contact support.";
-            setPaymentError(msg);
-            navigate({
-              to: "/orders",
-            });
+          } catch {
+            // Leave the basket and order reference visible for reconciliation.
+          } finally {
+            setPaying(false);
           }
         },
-      };
-
-      const RazorpayClass = window.Razorpay;
-      if (!RazorpayClass) {
-        throw new Error("Razorpay checkout SDK is not available.");
-      }
-
-      const rzpInstance = new RazorpayClass(razorpayOptions);
-      rzpInstance.on("payment.failed", async (failedRes: RazorpayFailedResponse) => {
-        setPaying(false);
-        const reasonMsg = failedRes.error?.description || "Payment failed or was cancelled.";
-        setPaymentError(reasonMsg);
-
-        try {
-          await supabase
-            .from("orders")
-            .update({
-              status: "cancelled",
-              payment_status: "failed",
-              admin_notes: `Payment failed: ${reasonMsg}`,
-            })
-            .eq("id", orderData.id);
-        } catch (failErr) {
-          console.warn("Could not mark order failed in DB:", failErr);
-        }
-
-        navigate({
-          to: "/payment-failed",
-          search: {
-            orderId: orderData.id,
-            orderNumber: orderNumber,
-            reason: reasonMsg,
-            code: failedRes.error?.code || "",
-          },
-        });
       });
-
-      rzpInstance.open();
-    } catch (err: unknown) {
+      payment.on("payment.failed", () => {
+        if (!returned) setPaymentError("Payment didn’t finish. Check your orders before retrying.");
+      });
+      payment.open();
+    } catch (err) {
       setPaying(false);
-      const msg =
-        err instanceof Error
+      setPaymentError(
+        err instanceof Error && !(err instanceof SyntaxError)
           ? err.message
-          : "An unexpected error occurred during payment processing.";
-      setPaymentError(msg);
+          : "Couldn’t open checkout. Your basket is saved.",
+      );
     }
   };
 
@@ -615,10 +454,10 @@ function CheckoutPage() {
         <div className="flex items-center justify-between border-b border-white/60 pb-6 mb-8">
           <div>
             <span className="liquid-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold text-lilac-deep">
-              <Sparkles className="size-3" /> Step-by-Step Checkout
+              <Sparkles className="size-3" /> Inventive Queen
             </span>
             <h1 className="sheen-text mt-2 font-display text-3xl sm:text-4xl font-extrabold text-lilac-deep">
-              Royal Checkout
+              Your basket
             </h1>
           </div>
 
@@ -661,307 +500,416 @@ function CheckoutPage() {
         ) : (
           <div className="grid gap-8 lg:grid-cols-12">
             {/* Left side: Step 1 (Auth) + Step 2 (Shipping Form) */}
-            <div className="lg:col-span-7 space-y-8">
-              {/* ─────── STEP 1: AUTHENTICATION GATE ─────── */}
-              <div className="liquid-glass relative overflow-hidden rounded-3xl p-6 sm:p-8 shadow-xl border border-white/60">
-                <div className="flex items-center gap-3 mb-4">
-                  <span
-                    className={`flex size-8 items-center justify-center rounded-full text-sm font-black shadow-sm ${
-                      user ? "bg-emerald-500 text-white" : "bg-lilac-deep text-white"
-                    }`}
-                  >
-                    {user ? <CheckCircle2 className="size-5" /> : "1"}
-                  </span>
-                  <div>
-                    <h2 className="font-display text-xl font-bold text-lilac-deep">
-                      {user ? "Royal Account Verified" : "Sign In or Create Account First"}
-                    </h2>
-                    <p className="text-xs text-muted-foreground">
-                      {user
-                        ? `Logged in as ${user.email}`
-                        : "Before placing your order, please log in or create an account"}
-                    </p>
+            <div className="lg:col-span-7 space-y-8 min-w-0">
+              {reviewing ? (
+                <div role="status" className="basket-help frost">
+                  <h2>Checking your payment</h2>
+                  <p>
+                    Order <strong>{reviewing}</strong>
+                  </p>
+                  <p>
+                    {paying
+                      ? "Waiting for confirmation…"
+                      : "Your payment hasn’t been confirmed yet. Please check My orders or contact us with the order number before paying again."}
+                  </p>
+                  <div className="flex gap-2 flex-wrap">
+                    <Link to="/orders" className="pill violet">
+                      My orders
+                    </Link>
+                    <Link to="/contact" className="pill frost">
+                      Contact us
+                    </Link>
                   </div>
                 </div>
-
-                {!user && (
-                  <div className="mt-4 border-t border-white/50 pt-5">
-                    {/* Inline Tab Toggle */}
-                    <div className="flex rounded-full bg-white/60 p-1 border border-white/70 mb-4 max-w-xs">
+              ) : !ready ? (
+                <div className="basket-help frost">
+                  <img className="basket-mascot" alt="" src={queenie} />
+                  {(loading && available !== false) || available === null ? (
+                    <p role="status">Checking prices and payment availability…</p>
+                  ) : (
+                    <>
+                      <h2>Request a quote</h2>
+                      <p>
+                        {!knownPrices
+                          ? "We can’t confirm every price in your basket."
+                          : "Online payment is currently unavailable."}{" "}
+                        Ask me about these designs directly. Your basket stays saved on this device.
+                      </p>
+                      <RequestMessage message={quote} />
                       <button
                         type="button"
+                        className="text-link"
                         onClick={() => {
-                          setAuthMode("signin");
-                          setAuthError(null);
+                          check();
+                          void refreshProducts();
                         }}
-                        className={`flex-1 rounded-full py-1.5 text-xs font-bold transition-all ${
-                          authMode === "signin"
-                            ? "bg-white text-lilac-deep shadow-sm"
-                            : "text-muted-foreground"
+                      >
+                        Check availability again
+                      </button>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <>
+                  {/* ─────── STEP 1: AUTHENTICATION GATE ─────── */}
+                  <div className="liquid-glass relative overflow-hidden rounded-3xl p-6 sm:p-8 shadow-xl border border-white/60">
+                    <div className="flex items-center gap-3 mb-4">
+                      <span
+                        className={`flex size-8 items-center justify-center rounded-full text-sm font-black shadow-sm ${
+                          user ? "bg-emerald-500 text-white" : "bg-lilac-deep text-white"
                         }`}
                       >
-                        Sign In
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAuthMode("signup");
-                          setAuthError(null);
-                        }}
-                        className={`flex-1 rounded-full py-1.5 text-xs font-bold transition-all ${
-                          authMode === "signup"
-                            ? "bg-white text-lilac-deep shadow-sm"
-                            : "text-muted-foreground"
-                        }`}
-                      >
-                        New Account
-                      </button>
+                        {user ? <CheckCircle2 className="size-5" /> : "1"}
+                      </span>
+                      <div>
+                        <h2 className="font-display text-xl font-bold text-lilac-deep">
+                          {user ? "Signed in" : "Sign in or create an account"}
+                        </h2>
+                        <p className="text-xs text-muted-foreground">
+                          {user
+                            ? `Logged in as ${user.email}`
+                            : "Before placing your order, please log in or create an account"}
+                        </p>
+                      </div>
                     </div>
 
-                    {authError && (
-                      <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
-                        {authError}
+                    {!user && (
+                      <div className="mt-4 border-t border-white/50 pt-5">
+                        {/* Inline Tab Toggle */}
+                        <div className="flex rounded-full bg-white/60 p-1 border border-white/70 mb-4 max-w-xs">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAuthMode("signin");
+                              setAuthError(null);
+                            }}
+                            className={`flex-1 rounded-full py-1.5 text-xs font-bold transition-all ${
+                              authMode === "signin"
+                                ? "bg-white text-lilac-deep shadow-sm"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            Sign In
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAuthMode("signup");
+                              setAuthError(null);
+                            }}
+                            className={`flex-1 rounded-full py-1.5 text-xs font-bold transition-all ${
+                              authMode === "signup"
+                                ? "bg-white text-lilac-deep shadow-sm"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            New Account
+                          </button>
+                        </div>
+
+                        {authError && (
+                          <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+                            {authError}
+                          </div>
+                        )}
+
+                        <form onSubmit={handleInlineAuth} className="space-y-3">
+                          {authMode === "signup" && (
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <div>
+                                <label
+                                  htmlFor="checkout-authFullName"
+                                  className="block text-xs font-bold text-foreground mb-1"
+                                >
+                                  Full Name
+                                </label>
+                                <input
+                                  id="checkout-authFullName"
+                                  type="text"
+                                  required
+                                  placeholder="Your full name"
+                                  value={authFullName}
+                                  onChange={(e) => setAuthFullName(e.target.value)}
+                                  className="w-full rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-sm text-foreground outline-none focus:border-lilac-deep"
+                                />
+                              </div>
+                              <div>
+                                <label
+                                  htmlFor="checkout-authPhone"
+                                  className="block text-xs font-bold text-foreground mb-1"
+                                >
+                                  Mobile Phone
+                                </label>
+                                <input
+                                  id="checkout-authPhone"
+                                  type="tel"
+                                  required
+                                  maxLength={10}
+                                  placeholder="10-digit number"
+                                  value={authPhone}
+                                  onChange={(e) =>
+                                    setAuthPhone(e.target.value.replace(/[^\d]/g, ""))
+                                  }
+                                  className="w-full rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-sm text-foreground outline-none focus:border-lilac-deep"
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <div>
+                              <label
+                                htmlFor="checkout-authEmail"
+                                className="block text-xs font-bold text-foreground mb-1"
+                              >
+                                Email
+                              </label>
+                              <input
+                                id="checkout-authEmail"
+                                type="email"
+                                required
+                                placeholder="your@email.com"
+                                value={authEmail}
+                                onChange={(e) => setAuthEmail(e.target.value)}
+                                className="w-full rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-sm text-foreground outline-none focus:border-lilac-deep"
+                              />
+                            </div>
+                            <div>
+                              <label
+                                htmlFor="checkout-authPassword"
+                                className="block text-xs font-bold text-foreground mb-1"
+                              >
+                                Password
+                              </label>
+                              <input
+                                id="checkout-authPassword"
+                                type="password"
+                                required
+                                minLength={6}
+                                placeholder="Password"
+                                value={authPassword}
+                                onChange={(e) => setAuthPassword(e.target.value)}
+                                className="w-full rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-sm text-foreground outline-none focus:border-lilac-deep"
+                              />
+                            </div>
+                          </div>
+
+                          <button
+                            type="submit"
+                            disabled={authLoadingState}
+                            className="clay-primary liquid-btn mt-2 w-full rounded-xl py-2.5 text-xs sm:text-sm font-bold shadow-md hover:scale-101 active:scale-99 disabled:opacity-50"
+                          >
+                            {authLoadingState
+                              ? "Authenticating..."
+                              : authMode === "signin"
+                                ? "Sign In & Continue Order"
+                                : "Create Account & Continue"}
+                          </button>
+                        </form>
                       </div>
                     )}
+                  </div>
 
-                    <form onSubmit={handleInlineAuth} className="space-y-3">
-                      {authMode === "signup" && (
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <div>
-                            <label className="block text-xs font-bold text-foreground mb-1">
-                              Full Name
-                            </label>
-                            <input
-                              type="text"
-                              required
-                              placeholder="Your full name"
-                              value={authFullName}
-                              onChange={(e) => setAuthFullName(e.target.value)}
-                              className="w-full rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-sm text-foreground outline-none focus:border-lilac-deep"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-xs font-bold text-foreground mb-1">
-                              Mobile Phone
-                            </label>
-                            <input
-                              type="tel"
-                              required
-                              maxLength={10}
-                              placeholder="10-digit number"
-                              value={authPhone}
-                              onChange={(e) => setAuthPhone(e.target.value.replace(/[^\d]/g, ""))}
-                              className="w-full rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-sm text-foreground outline-none focus:border-lilac-deep"
-                            />
-                          </div>
-                        </div>
-                      )}
+                  {/* ─────── STEP 2: DELIVERY INFORMATION ─────── */}
+                  <div
+                    className={`liquid-glass relative overflow-hidden rounded-3xl p-6 sm:p-8 shadow-xl border border-white/60 transition-opacity ${
+                      !user ? "opacity-60 pointer-events-none" : "opacity-100"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 mb-5">
+                      <span className="flex size-8 items-center justify-center rounded-full bg-lilac-deep text-white text-sm font-black shadow-sm">
+                        2
+                      </span>
+                      <div>
+                        <h2 className="font-display text-xl font-bold text-lilac-deep">
+                          Delivery Address &amp; Contact Info
+                        </h2>
+                        <p className="text-xs text-muted-foreground">
+                          All parcel updates and tracking details will be sent here
+                        </p>
+                      </div>
+                    </div>
 
-                      <div className="grid gap-3 sm:grid-cols-2">
+                    <form
+                      id="checkout-form"
+                      onSubmit={handleProceedToPayment}
+                      className="space-y-4"
+                    >
+                      <div className="grid gap-4 sm:grid-cols-2">
                         <div>
-                          <label className="block text-xs font-bold text-foreground mb-1">
-                            Email
+                          <label
+                            htmlFor="checkout-customerName"
+                            className="block text-xs font-bold text-foreground mb-1"
+                          >
+                            Full Recipient Name *
                           </label>
                           <input
-                            type="email"
+                            id="checkout-customerName"
+                            type="text"
                             required
-                            placeholder="your@email.com"
-                            value={authEmail}
-                            onChange={(e) => setAuthEmail(e.target.value)}
-                            className="w-full rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-sm text-foreground outline-none focus:border-lilac-deep"
+                            placeholder="e.g. Alishba Khan"
+                            value={customerName}
+                            onChange={(e) => setCustomerName(e.target.value)}
+                            className="w-full rounded-xl border border-white/80 bg-white/80 px-3.5 py-2.5 text-sm outline-none focus:border-lilac-deep focus:ring-2 focus:ring-lilac-deep/20"
                           />
                         </div>
+
                         <div>
-                          <label className="block text-xs font-bold text-foreground mb-1">
-                            Password
+                          <label
+                            htmlFor="checkout-phone"
+                            className="block text-xs font-bold text-foreground mb-1"
+                          >
+                            10-Digit Mobile Phone *
                           </label>
                           <input
-                            type="password"
+                            id="checkout-phone"
+                            type="tel"
                             required
-                            minLength={6}
-                            placeholder="Password"
-                            value={authPassword}
-                            onChange={(e) => setAuthPassword(e.target.value)}
-                            className="w-full rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-sm text-foreground outline-none focus:border-lilac-deep"
+                            maxLength={10}
+                            placeholder="e.g. 9876543210"
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value.replace(/[^\d]/g, ""))}
+                            className="w-full rounded-xl border border-white/80 bg-white/80 px-3.5 py-2.5 text-sm outline-none focus:border-lilac-deep focus:ring-2 focus:ring-lilac-deep/20"
                           />
                         </div>
                       </div>
 
-                      <button
-                        type="submit"
-                        disabled={authLoadingState}
-                        className="clay-primary liquid-btn mt-2 w-full rounded-xl py-2.5 text-xs sm:text-sm font-bold shadow-md hover:scale-101 active:scale-99 disabled:opacity-50"
-                      >
-                        {authLoadingState
-                          ? "Authenticating..."
-                          : authMode === "signin"
-                            ? "Sign In & Continue Order"
-                            : "Create Account & Continue"}
-                      </button>
+                      <div>
+                        <label
+                          htmlFor="checkout-street"
+                          className="block text-xs font-bold text-foreground mb-1"
+                        >
+                          House / Flat, Building &amp; Street Address *
+                        </label>
+                        <textarea
+                          id="checkout-street"
+                          required
+                          rows={2}
+                          placeholder="e.g. Flat 402, Rose Villa, 12th Cross Road"
+                          value={streetAddress}
+                          onChange={(e) => setStreetAddress(e.target.value)}
+                          className="w-full rounded-xl border border-white/80 bg-white/80 px-3.5 py-2.5 text-sm outline-none focus:border-lilac-deep focus:ring-2 focus:ring-lilac-deep/20"
+                        />
+                      </div>
+
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label
+                            htmlFor="checkout-cityState"
+                            className="block text-xs font-bold text-foreground mb-1"
+                          >
+                            City &amp; State *
+                          </label>
+                          <input
+                            id="checkout-cityState"
+                            type="text"
+                            required
+                            placeholder="e.g. Mumbai, Maharashtra"
+                            value={cityState}
+                            onChange={(e) => setCityState(e.target.value)}
+                            className="w-full rounded-xl border border-white/80 bg-white/80 px-3.5 py-2.5 text-sm outline-none focus:border-lilac-deep focus:ring-2 focus:ring-lilac-deep/20"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="checkout-pincode"
+                            className="block text-xs font-bold text-foreground mb-1"
+                          >
+                            Postal Pincode * (6 Digits)
+                          </label>
+                          <input
+                            id="checkout-pincode"
+                            type="text"
+                            required
+                            maxLength={6}
+                            placeholder="e.g. 400001"
+                            value={pincode}
+                            onChange={(e) => setPincode(e.target.value.replace(/[^\d]/g, ""))}
+                            className="w-full rounded-xl border border-white/80 bg-white/80 px-3.5 py-2.5 text-sm outline-none focus:border-lilac-deep focus:ring-2 focus:ring-lilac-deep/20"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="checkout-giftNote"
+                          className="text-xs font-bold text-foreground mb-1 flex items-center gap-1.5"
+                        >
+                          <Crown className="size-3.5 text-amber-600" />
+                          <span>Gift note (optional)</span>
+                        </label>
+                        <input
+                          id="checkout-giftNote"
+                          type="text"
+                          placeholder="Add a personal message"
+                          maxLength={500}
+                          value={giftNote}
+                          onChange={(e) => setGiftNote(e.target.value)}
+                          className="w-full rounded-xl border border-white/80 bg-white/80 px-3.5 py-2.5 text-sm outline-none focus:border-lilac-deep focus:ring-2 focus:ring-lilac-deep/20"
+                        />
+                      </div>
                     </form>
                   </div>
-                )}
-              </div>
-
-              {/* ─────── STEP 2: DELIVERY INFORMATION ─────── */}
-              <div
-                className={`liquid-glass relative overflow-hidden rounded-3xl p-6 sm:p-8 shadow-xl border border-white/60 transition-opacity ${
-                  !user ? "opacity-60 pointer-events-none" : "opacity-100"
-                }`}
-              >
-                <div className="flex items-center gap-3 mb-5">
-                  <span className="flex size-8 items-center justify-center rounded-full bg-lilac-deep text-white text-sm font-black shadow-sm">
-                    2
-                  </span>
-                  <div>
-                    <h2 className="font-display text-xl font-bold text-lilac-deep">
-                      Delivery Address &amp; Contact Info
-                    </h2>
-                    <p className="text-xs text-muted-foreground">
-                      All parcel updates and tracking details will be sent here
-                    </p>
-                  </div>
-                </div>
-
-                <form id="checkout-form" onSubmit={handleProceedToPayment} className="space-y-4">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className="block text-xs font-bold text-foreground mb-1">
-                        Full Recipient Name *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. Alishba Khan"
-                        value={customerName}
-                        onChange={(e) => setCustomerName(e.target.value)}
-                        className="w-full rounded-xl border border-white/80 bg-white/80 px-3.5 py-2.5 text-sm outline-none focus:border-lilac-deep focus:ring-2 focus:ring-lilac-deep/20"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-foreground mb-1">
-                        10-Digit Mobile Phone *
-                      </label>
-                      <input
-                        type="tel"
-                        required
-                        maxLength={10}
-                        placeholder="e.g. 9876543210"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value.replace(/[^\d]/g, ""))}
-                        className="w-full rounded-xl border border-white/80 bg-white/80 px-3.5 py-2.5 text-sm outline-none focus:border-lilac-deep focus:ring-2 focus:ring-lilac-deep/20"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-foreground mb-1">
-                      House / Flat, Building &amp; Street Address *
-                    </label>
-                    <textarea
-                      required
-                      rows={2}
-                      placeholder="e.g. Flat 402, Rose Villa, 12th Cross Road"
-                      value={streetAddress}
-                      onChange={(e) => setStreetAddress(e.target.value)}
-                      className="w-full rounded-xl border border-white/80 bg-white/80 px-3.5 py-2.5 text-sm outline-none focus:border-lilac-deep focus:ring-2 focus:ring-lilac-deep/20"
-                    />
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className="block text-xs font-bold text-foreground mb-1">
-                        City &amp; State *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. Mumbai, Maharashtra"
-                        value={cityState}
-                        onChange={(e) => setCityState(e.target.value)}
-                        className="w-full rounded-xl border border-white/80 bg-white/80 px-3.5 py-2.5 text-sm outline-none focus:border-lilac-deep focus:ring-2 focus:ring-lilac-deep/20"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-foreground mb-1">
-                        Postal Pincode * (6 Digits)
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        maxLength={6}
-                        placeholder="e.g. 400001"
-                        value={pincode}
-                        onChange={(e) => setPincode(e.target.value.replace(/[^\d]/g, ""))}
-                        className="w-full rounded-xl border border-white/80 bg-white/80 px-3.5 py-2.5 text-sm outline-none focus:border-lilac-deep focus:ring-2 focus:ring-lilac-deep/20"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="text-xs font-bold text-foreground mb-1 flex items-center gap-1.5">
-                      <Crown className="size-3.5 text-amber-600" />
-                      <span>Wax-Sealed Gift Note (Optional)</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Personal message written on royal parchment card..."
-                      value={giftNote}
-                      onChange={(e) => setGiftNote(e.target.value)}
-                      className="w-full rounded-xl border border-white/80 bg-white/80 px-3.5 py-2.5 text-sm outline-none focus:border-lilac-deep focus:ring-2 focus:ring-lilac-deep/20"
-                    />
-                  </div>
-                </form>
-              </div>
+                </>
+              )}
             </div>
 
             {/* Right side: Basket Items + Payment Box */}
-            <div className="lg:col-span-5 space-y-6">
+            <div
+              className={
+                "basket-panel lg:col-span-5 space-y-6 min-w-0 " +
+                (!ready && !reviewing ? "max-lg:order-first" : "")
+              }
+            >
               {/* Items Card */}
               <div className="liquid-glass rounded-3xl p-6 shadow-xl border border-white/60">
                 <div className="flex items-center justify-between pb-4 border-b border-white/50">
                   <h3 className="font-display text-lg font-bold text-lilac-deep">
-                    Basket ({cart.length})
+                    Items ({cart.reduce((sum, i) => sum + i.quantity, 0)})
                   </h3>
-                  <span className="text-xs font-bold text-emerald-700 bg-emerald-100/70 px-2.5 py-1 rounded-full inline-flex items-center gap-1">
-                    <Crown className="size-3 text-emerald-700" /> Free Royal Shipping
-                  </span>
+                  <Link to="/" hash="collections" className="text-link text-sm">
+                    Browse more
+                  </Link>
                 </div>
 
                 <div className="mt-4 divide-y divide-white/40 max-h-80 overflow-y-auto pr-1">
                   {cart.map((item) => (
-                    <div key={item.id} className="py-3.5 flex items-center gap-3">
+                    <div key={lineKey(item)} className="basket-row py-3.5 flex items-center gap-3">
                       <img
                         src={item.image}
                         alt={item.name}
                         className="size-14 rounded-xl object-cover shadow-sm flex-shrink-0"
                       />
                       <div className="flex-1 min-w-0">
-                        <h4 className="font-display text-sm font-bold text-lilac-deep truncate">
+                        <h4 className="font-display text-sm font-bold text-lilac-deep">
                           {item.name}
                         </h4>
-                        <p className="text-xs font-extrabold text-foreground">
-                          ₹{item.numericPrice.toLocaleString("en-IN")}
-                        </p>
+                        {item.note && <p className="basket-note">{item.note}</p>}
+                        {knownPrices && item.quantity > 1 && (
+                          <p className="text-xs text-muted-foreground">
+                            ₹{item.numericPrice.toLocaleString("en-IN")} each
+                          </p>
+                        )}
 
                         <div className="flex items-center gap-2 mt-1.5">
                           <div className="inline-flex items-center rounded-lg bg-white/80 border border-white/80 shadow-inner">
                             <button
                               type="button"
-                              onClick={() => updateCartQuantity(item.id, item.quantity - 1)}
+                              onClick={() => updateCartQuantity(item, item.quantity - 1)}
                               className="p-1 hover:text-lilac-deep"
                               title="Decrease"
+                              disabled={paying}
                             >
                               <Minus className="size-3" />
                             </button>
                             <span className="px-2 text-xs font-bold">{item.quantity}</span>
                             <button
                               type="button"
-                              onClick={() => updateCartQuantity(item.id, item.quantity + 1)}
+                              onClick={() => updateCartQuantity(item, item.quantity + 1)}
                               className="p-1 hover:text-lilac-deep"
                               title="Increase"
+                              disabled={paying || item.quantity >= 99}
                             >
                               <Plus className="size-3" />
                             </button>
@@ -969,9 +917,10 @@ function CheckoutPage() {
 
                           <button
                             type="button"
-                            onClick={() => removeFromCart(item.id)}
+                            onClick={() => removeFromCart(item)}
                             className="text-muted-foreground hover:text-rose-600 p-1"
                             title="Remove"
+                            disabled={paying}
                           >
                             <Trash2 className="size-3.5" />
                           </button>
@@ -980,138 +929,143 @@ function CheckoutPage() {
 
                       <div className="text-right">
                         <span className="text-sm font-black text-lilac-deep">
-                          ₹{(item.numericPrice * item.quantity).toLocaleString("en-IN")}
+                          {knownPrices
+                            ? "₹" + (item.numericPrice * item.quantity).toLocaleString("en-IN")
+                            : "× " + item.quantity}
                         </span>
                       </div>
                     </div>
                   ))}
                 </div>
 
-                {/* Coupon Code Input */}
-                <div className="mt-4 pt-4 border-t border-white/50">
-                  {appliedCoupon ? (
-                    <div className="flex items-center justify-between rounded-2xl bg-emerald-50 border border-emerald-200 p-2.5 text-xs text-emerald-800">
-                      <div className="flex items-center gap-2">
-                        <Tag className="size-3.5 text-emerald-600" />
-                        <div>
-                          <span className="font-mono font-bold">{appliedCoupon.code}</span> applied
-                          <p className="text-[10px] text-emerald-700">
-                            You save ₹{discountAmount.toLocaleString("en-IN")}
-                          </p>
+                {knownPrices && !ready && (
+                  <p className="mt-4 border-t pt-4 font-bold">
+                    Subtotal · ₹{cartTotal.toLocaleString("en-IN")}
+                  </p>
+                )}
+                {ready && !reviewing && (
+                  <>
+                    {/* Coupon Code Input */}
+                    <div className="mt-4 pt-4 border-t border-white/50">
+                      {appliedCoupon ? (
+                        <div className="flex items-center justify-between rounded-2xl bg-emerald-50 border border-emerald-200 p-2.5 text-xs text-emerald-800">
+                          <div className="flex items-center gap-2">
+                            <Tag className="size-3.5 text-emerald-600" />
+                            <div>
+                              <span className="font-mono font-bold">{appliedCoupon.code}</span>{" "}
+                              applied
+                              <p className="text-[10px] text-emerald-700">
+                                You save ₹{discountAmount.toLocaleString("en-IN")}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleRemoveCoupon}
+                            className="text-emerald-700 hover:text-emerald-900 p-1"
+                            title="Remove coupon"
+                          >
+                            <X className="size-4" />
+                          </button>
                         </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleRemoveCoupon}
-                        className="text-emerald-700 hover:text-emerald-900 p-1"
-                        title="Remove coupon"
-                      >
-                        <X className="size-4" />
-                      </button>
+                      ) : (
+                        <form onSubmit={handleApplyCoupon} className="flex gap-2">
+                          <div className="relative flex-1">
+                            <Tag className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
+                            <input
+                              type="text"
+                              placeholder="Promo code (e.g. ROYAL10)"
+                              value={couponInput}
+                              onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                              className="w-full rounded-xl border border-white/80 bg-white/80 pl-8 pr-2 py-1.5 text-xs font-mono font-bold uppercase outline-none focus:border-lilac-deep"
+                            />
+                          </div>
+                          <button
+                            type="submit"
+                            className="clay rounded-xl px-3 py-1.5 text-xs font-bold text-lilac-deep hover:bg-white/60 shadow-sm"
+                          >
+                            Apply
+                          </button>
+                        </form>
+                      )}
+                      {couponMessage && (
+                        <p className="text-[11px] text-emerald-700 mt-1 font-semibold">
+                          {couponMessage}
+                        </p>
+                      )}
+                      {couponError && (
+                        <p className="text-[11px] text-rose-600 mt-1 font-semibold">
+                          {couponError}
+                        </p>
+                      )}
                     </div>
-                  ) : (
-                    <form onSubmit={handleApplyCoupon} className="flex gap-2">
-                      <div className="relative flex-1">
-                        <Tag className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
-                        <input
-                          type="text"
-                          placeholder="Promo code (e.g. ROYAL10)"
-                          value={couponInput}
-                          onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                          className="w-full rounded-xl border border-white/80 bg-white/80 pl-8 pr-2 py-1.5 text-xs font-mono font-bold uppercase outline-none focus:border-lilac-deep"
-                        />
+
+                    {/* Price Breakdown */}
+                    <div className="mt-4 border-t border-white/50 pt-4 space-y-2 text-sm">
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Subtotal</span>
+                        <span>₹{cartTotal.toLocaleString("en-IN")}</span>
                       </div>
+                      {discountAmount > 0 && (
+                        <div className="flex justify-between text-emerald-700 font-semibold">
+                          <span>Promo Discount ({appliedCoupon?.code})</span>
+                          <span>-₹{discountAmount.toLocaleString("en-IN")}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Delivery</span>
+                        <span className="font-bold text-emerald-600">FREE</span>
+                      </div>
+                      <div className="flex justify-between text-base font-extrabold text-foreground pt-2 border-t border-white/50">
+                        <span>Grand Total</span>
+                        <span className="text-xl text-lilac-deep">
+                          ₹{payableTotal.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Error Banner */}
+                    {paymentError && (
+                      <div
+                        role="alert"
+                        className="mt-4 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 space-y-1.5"
+                      >
+                        <p>{paymentError}</p>
+                        <Link
+                          to="/payment-failed"
+                          search={{ reason: paymentError }}
+                          className="inline-flex items-center gap-1 font-bold text-rose-900 underline hover:text-rose-950"
+                        >
+                          Payment troubleshooting &amp; refund info →
+                        </Link>
+                      </div>
+                    )}
+
+                    {/* Razorpay Button */}
+                    <div className="mt-6">
                       <button
                         type="submit"
-                        className="clay rounded-xl px-3 py-1.5 text-xs font-bold text-lilac-deep hover:bg-white/60 shadow-sm"
+                        form="checkout-form"
+                        disabled={paying || !user || !ready || cart.length === 0}
+                        className="clay-primary liquid-btn w-full rounded-2xl py-4 text-sm font-bold shadow-xl transition-all hover:scale-102 active:scale-98 disabled:opacity-50 flex items-center justify-center gap-2"
                       >
-                        Apply
+                        <ShieldCheck className="size-5" />
+                        {paying
+                          ? "Opening Razorpay..."
+                          : `Pay with Razorpay · ₹${payableTotal.toLocaleString("en-IN")}`}
                       </button>
-                    </form>
-                  )}
-                  {couponMessage && (
-                    <p className="text-[11px] text-emerald-700 mt-1 font-semibold">
-                      {couponMessage}
-                    </p>
-                  )}
-                  {couponError && (
-                    <p className="text-[11px] text-rose-600 mt-1 font-semibold">{couponError}</p>
-                  )}
-                </div>
 
-                {/* Price Breakdown */}
-                <div className="mt-4 border-t border-white/50 pt-4 space-y-2 text-sm">
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Subtotal</span>
-                    <span>₹{cartTotal.toLocaleString("en-IN")}</span>
-                  </div>
-                  {discountAmount > 0 && (
-                    <div className="flex justify-between text-emerald-700 font-semibold">
-                      <span>Promo Discount ({appliedCoupon?.code})</span>
-                      <span>-₹{discountAmount.toLocaleString("en-IN")}</span>
+                      <div className="mt-3 flex items-center justify-center gap-4 text-[11px] text-muted-foreground">
+                        <span className="inline-flex items-center gap-1">
+                          <Lock className="size-3 text-emerald-600" /> Razorpay checkout
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Truck className="size-3 text-primary" /> Order updates
+                        </span>
+                      </div>
                     </div>
-                  )}
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Delivery</span>
-                    <span className="font-bold text-emerald-600">FREE</span>
-                  </div>
-                  <div className="flex justify-between text-base font-extrabold text-foreground pt-2 border-t border-white/50">
-                    <span>Grand Total</span>
-                    <span className="text-xl text-lilac-deep">
-                      ₹{payableTotal.toLocaleString("en-IN")}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Error Banner */}
-                {paymentError && (
-                  <div className="mt-4 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 space-y-1.5">
-                    <p>{paymentError}</p>
-                    <Link
-                      to="/payment-failed"
-                      search={{ reason: paymentError }}
-                      className="inline-flex items-center gap-1 font-bold text-rose-900 underline hover:text-rose-950"
-                    >
-                      Payment troubleshooting &amp; refund info →
-                    </Link>
-                  </div>
+                  </>
                 )}
-
-                {/* Razorpay Button */}
-                <div className="mt-6">
-                  <button
-                    type="submit"
-                    form="checkout-form"
-                    disabled={paying || !user || cart.length === 0}
-                    className="clay-primary liquid-btn w-full rounded-2xl py-4 text-sm font-bold shadow-xl transition-all hover:scale-102 active:scale-98 disabled:opacity-50 flex items-center justify-center gap-2"
-                  >
-                    <ShieldCheck className="size-5" />
-                    {paying
-                      ? "Opening Razorpay..."
-                      : `Pay with Razorpay · ₹${payableTotal.toLocaleString("en-IN")}`}
-                  </button>
-
-                  <div className="mt-3 flex items-center justify-center gap-4 text-[11px] text-muted-foreground">
-                    <span className="inline-flex items-center gap-1">
-                      <Lock className="size-3 text-emerald-600" /> 256-Bit SSL Encrypted
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Truck className="size-3 text-primary" /> Live Tracking
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Hand-Crafted Guarantee */}
-              <div className="liquid-glass rounded-3xl p-5 border border-white/60 text-center">
-                <p className="text-xs font-semibold text-muted-foreground leading-relaxed flex items-center justify-center gap-1.5">
-                  <Crown className="size-4 text-amber-600 inline shrink-0" />
-                  <span>
-                    <strong className="text-foreground">Inventive Queen Guarantee:</strong> Every
-                    amigurumi doll, plushie and bouquet is crafted stitch-by-stitch with soft
-                    premium milk cotton yarn and shipped securely.
-                  </span>
-                </p>
               </div>
             </div>
           </div>

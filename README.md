@@ -60,7 +60,7 @@ The platform combines a high-aesthetic luxury storefront (liquid glass morphism,
 - **Razorpay Integration**: Seamless UPI (GPay, PhonePe, Paytm), credit/debit cards, and net banking support.
 - **Dual Verification Layer**:
   - Cryptographic server-side HMAC-SHA256 signature verification.
-  - Supabase atomic `confirm_order_payment` Security Definer function with integrity trigger protections.
+  - Server-only Supabase functions save the complete order and record captured payments.
 - **Clean Failure & Cancel Handling**: Gracefully handles payment dismissals or cancellation without leaving invalid or ghost "paid" records.
 
 ### 🧵 Royal Crochet Needle Mouse Pointer
@@ -192,12 +192,20 @@ Fill in your credentials (see [Environment Variables](#-environment-variables) b
 
 ### 4. Setup the database
 
-Run the SQL script located in [`supabase/schema.sql`](supabase/schema.sql) inside your Supabase project's **SQL Editor**. This will:
+For an empty development database, [the base schema](supabase/schema.sql) creates example data. Skip the seed sections for production. Never rerun the base script against an existing store. It will
 
 - Create tables (`profiles`, `orders`, `order_items`, `cms_products`, `admin_users`, etc.).
 - Configure Row Level Security (RLS) policies.
 - Install Security Definer RPC functions and anti-tamper triggers.
 - Populate initial products and settings.
+
+#### Enabling payments and review moderation
+
+1. After the base tables are in place, apply [the checkout migration](supabase/migrations/202612260001_store_checkout.sql) and [the review moderation migration](supabase/migrations/202612260002_review_moderation.sql) in order. For an existing store, use these incremental migrations only. Test with a staging database first.
+2. Rotate any Razorpay key pair previously committed to source control. Set the replacement key ID and secret on the server. Use the same Supabase project for the public URL, publishable key and server key. Store private keys only in the hosting environment.
+3. Redeploy and confirm that the admin Settings page shows checkout configured. This checks the configuration and store availability without making a charge. Where online payment is unavailable, the basket can create a quote request.
+4. Run `node --test tests/checkout.test.mjs` on Node 24. In Razorpay test mode, check that the saved order total matches the catalogue, custom notes appear on the order, and only a captured payment clears the basket. An unconfirmed payment needs reconciliation in Razorpay before a customer retries.
+5. Test a customer review. It should appear publicly only after the shop approves it.
 
 ### 5. Launch development server
 
@@ -219,7 +227,7 @@ Open your browser at `http://localhost:3000`.
 | `VITE_RAZORPAY_KEY_ID`          | Public (Client)  | Razorpay Key ID (`rzp_test_...` or `rzp_live_...`)    |
 | `RAZORPAY_KEY_ID`               | Private (Server) | Razorpay Key ID used by server API routes             |
 | `RAZORPAY_KEY_SECRET`           | Private (Server) | Secret used for HMAC-SHA256 signature verification    |
-| `SUPABASE_SERVICE_ROLE_KEY`     | Private (Server) | Optional: bypasses RLS for administrative operations  |
+| `SUPABASE_SERVICE_ROLE_KEY`     | Private (Server) | Required for server checkout, or use `SUPABASE_SECRET_KEY`  |
 
 ---
 
@@ -228,15 +236,15 @@ Open your browser at `http://localhost:3000`.
 The application incorporates strict multi-layered security:
 
 - **Row Level Security (RLS)**:
-  - Users can strictly view and insert their own orders.
-  - Scoped UPDATE/DELETE policies allow customers to remove or cancel incomplete orders without elevating privileges.
+  - Customers can view their own orders. Checkout writes go through the server.
+  - Customers can clear orders that failed or were cancelled.
   - Administrative actions (`cms_products`, inventory, all orders) are locked to verified entries in `admin_users`.
 - **Anti-Tampering Trigger (`trg_enforce_order_security`)**:
   - Rejects unauthorized client-side status escalations to `paid`.
   - Enforces order ownership immutability (`user_id` cannot be modified after creation).
   - Guarantees total order amounts cannot be modified post-creation.
 - **Secure RPCs**:
-  - `confirm_order_payment`: Atomic Security Definer function that confirms payment within a transaction-scoped flag.
+  - `prepare_store_checkout` and `confirm_store_checkout` are restricted to the service role.
   - Access is revoked from public `anon` role.
 - **Server-Side Defenses**:
   - Strict Content Security Policy (CSP), HSTS, and X-Frame-Options headers.

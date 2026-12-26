@@ -1,5 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { Product, ProductType } from "@/lib/products";
+import { useAuth } from "@/lib/auth";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 
 export interface CmsProductRow {
@@ -104,37 +113,68 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [error, setError] = useState("");
 
+  const { isAdmin } = useAuth();
+  const pending = useRef<AbortController | null>(null);
   const refreshProducts = useCallback(async () => {
-    if (!isSupabaseConfigured || typeof window === "undefined") {
-      setLoading(false);
-      return;
-    }
-
+    if (typeof window === "undefined") return;
+    pending.current?.abort();
+    const request = new AbortController();
+    pending.current = request;
     setLoading(true);
     try {
-      const { data, error: fetchError } = await supabase
-        .from("cms_products")
-        .select("*")
-        .order("sort_order", { ascending: true });
-
-      if (fetchError) {
-        // Table might not exist yet or empty
-        setError(fetchError.message);
-        setCmsRows([]);
-      } else {
-        setError("");
-        setCmsRows((data ?? []) as CmsProductRow[]);
+      // Admin requests must include hidden designs. Never substitute public data here.
+      const query = supabase.from("cms_products").select("*").order("sort_order");
+      if (!isAdmin) query.eq("is_active", true);
+      const timeout = new AbortController();
+      const timer = window.setTimeout(() => timeout.abort(), isAdmin ? 12000 : 3500);
+      request.signal.addEventListener("abort", () => timeout.abort(), { once: true });
+      let rows: CmsProductRow[] | null = null;
+      try {
+        const { data, error } = await query.abortSignal(timeout.signal);
+        if (!error) rows = data;
+      } catch {
+        // A failed direct connection can still recover through the public endpoint.
+      } finally {
+        clearTimeout(timer);
       }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to fetch CMS products";
-      setError(msg);
+      if (request.signal.aborted) return;
+      if (!rows && !isAdmin) {
+        const retry = new AbortController();
+        request.signal.addEventListener("abort", () => retry.abort(), { once: true });
+        const limit = window.setTimeout(() => retry.abort(), 7500);
+        try {
+          const res = await fetch("/api/catalog", { signal: retry.signal });
+          if (res.ok) rows = await res.json();
+        } finally {
+          clearTimeout(limit);
+        }
+      }
+      if (!Array.isArray(rows)) throw new Error("Catalogue unavailable");
+      if (!request.signal.aborted) {
+        setCmsRows(isAdmin ? rows : rows.filter((row) => row.is_active));
+        setError("");
+      }
+    } catch {
+      if (!request.signal.aborted) {
+        setError("The catalogue could not be refreshed.");
+        setCmsRows([]);
+      }
     } finally {
-      setLoading(false);
+      if (!request.signal.aborted) setLoading(false);
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
-    refreshProducts();
+    setCmsRows([]);
+    void refreshProducts();
+    const reconnect = () => {
+      void refreshProducts();
+    };
+    window.addEventListener("online", reconnect);
+    return () => {
+      pending.current?.abort();
+      window.removeEventListener("online", reconnect);
+    };
   }, [refreshProducts]);
 
   const adminProducts = useMemo(() => mergeProducts(cmsRows), [cmsRows]);

@@ -153,7 +153,12 @@ export function PackingSlipModal({ order, onClose }: PackingSlipModalProps) {
                             (e.target as HTMLImageElement).src = logo;
                           }}
                         />
-                        <span className="font-semibold text-slate-900">{item.product_name}</span>
+                        <span className="font-semibold text-slate-900">
+                          {item.product_name}
+                          {item.custom && (
+                            <small className="basket-note block">{item.custom}</small>
+                          )}
+                        </span>
                       </div>
                     </td>
                     <td className="py-3 text-center font-bold">{item.quantity}</td>

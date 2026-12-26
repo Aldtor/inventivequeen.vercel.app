@@ -321,3 +321,187 @@
     row-gap: 18px;
   }
 }
+
+/* Saved designs and made-to-order requests */
+.design-tile {
+  position: relative;
+  min-width: 0;
+}
+.save-design {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  color: #653d78;
+  background: #fffaf9eb;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.save-design[aria-pressed="true"],
+.shop-actions [aria-label="Saved designs"] {
+  color: #aa2f62;
+}
+.save-design:active {
+  transform: scale(0.9);
+}
+.save-design[aria-pressed="true"] svg {
+  animation: pop-in 0.4s var(--ease);
+}
+:is(.design-tile, .product-tile) > .save-design {
+  position: absolute;
+  inset: 12px auto auto 12px;
+  z-index: 24;
+}
+.product-tile > .save-design {
+  top: 20px;
+  left: 20px;
+}
+.product-tile .skeu-badge {
+  max-width: calc(100% - 92px);
+}
+.design-tile .studio-product {
+  display: block;
+  font-size: 15px;
+}
+.design-tile .studio-product:hover img {
+  transform: scale(1.045);
+}
+.studio-ideas > p {
+  margin: -8px 0 24px;
+  color: var(--muted-foreground);
+}
+.saved-row {
+  display: grid;
+  align-items: center;
+  gap: 14px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.saved-row + .saved-row {
+  border-top: 1px solid #77388d21;
+}
+.saved-row a:hover {
+  text-decoration: underline;
+}
+.request-message {
+  background: #f6effa;
+  padding: 16px;
+  border-radius: 20px;
+  font-size: 14px;
+  line-height: 1.55;
+  display: grid;
+  gap: 12px;
+}
+.request-message .pill {
+  font-size: 14px;
+  padding: 10px 16px;
+  min-height: 44px;
+}
+.basket-help {
+  border-radius: 28px;
+  padding: clamp(20px, 3vw, 38px);
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.basket-help h2 {
+  font-family: var(--font-display);
+  font-size: clamp(25px, 2vw, 32px);
+  font-weight: 600;
+  line-height: 1.15;
+}
+.basket-mascot {
+  border-radius: 22px;
+  width: 100%;
+  aspect-ratio: 3;
+  object-fit: cover;
+  object-position: 80% 39%;
+}
+.basket-note {
+  font-size: 14px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  margin: 5px 0;
+  color: #615174;
+}
+.basket-row button {
+  height: 38px;
+  min-width: 36px;
+  display: inline-grid;
+  place-items: center;
+}
+.basket-row h4 {
+  overflow-wrap: anywhere;
+}
+.basket-row button svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 640px) {
+  .studio-ideas > p {
+    font-size: 14px;
+  }
+  .design-tile .studio-product {
+    font-size: 14px;
+  }
+  .design-tile > .save-design {
+    inset: 6px auto auto 6px;
+    width: 40px;
+    height: 40px;
+  }
+  .shop-bar:has([aria-label="Saved designs"]) {
+    gap: 2px;
+    padding-inline: 7px;
+  }
+  .shop-bar:has([aria-label="Saved designs"]) .shop-actions {
+    gap: 0;
+  }
+  .shop-bar:has([aria-label="Saved designs"]) .brand {
+    font-size: clamp(16px, 4.3vw, 21px);
+  }
+  .saved-row {
+    gap: 8px;
+  }
+  .saved-dialog .request-message {
+    padding: 12px;
+  }
+  .basket-row {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 5px 10px;
+  }
+  .basket-row img {
+    width: 44px;
+    height: 44px;
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .basket-row > div:nth-child(2) {
+    grid-row: 1;
+    grid-column: 2/-1;
+  }
+  .basket-row > div:last-child {
+    grid-column: 2/-1;
+    text-align: left;
+  }
+  .basket-row button {
+    min-width: 40px;
+    height: 42px;
+  }
+  .basket-help .basket-mascot {
+    aspect-ratio: 2.2;
+  }
+  .basket-help .request-message .pill,
+  .saved-dialog .request-message .pill {
+    flex: auto;
+    justify-content: center;
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+}

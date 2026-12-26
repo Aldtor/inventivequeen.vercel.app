@@ -47,6 +47,7 @@ import { PackingSlipModal } from "@/components/admin/PackingSlipModal";
 import { GiftNotePrintModal } from "@/components/admin/GiftNotePrintModal";
 import { OrderKanbanBoard } from "@/components/admin/OrderKanbanBoard";
 import { ProductPreviewCard } from "@/components/admin/ProductPreviewCard";
+import { useCheckoutStatus } from "@/lib/checkout-status";
 import { useAuth } from "@/lib/auth";
 import { useProducts } from "@/lib/cms-products";
 import { useReviews, type ReviewItem } from "@/lib/cms-reviews";
@@ -825,6 +826,9 @@ function OrdersAdminSection({
                                 />
                                 <span className="font-semibold text-foreground">
                                   {item.product_name}
+                                  {item.custom && (
+                                    <small className="basket-note block">{item.custom}</small>
+                                  )}
                                 </span>
                               </div>
                               <span className="font-bold text-muted-foreground whitespace-nowrap shrink-0">
@@ -2398,7 +2402,15 @@ function InventoryAdminSection() {
    REVIEWS & STORIES CMS COMPONENT
    ───────────────────────────────────────────────────────────── */
 function ReviewsAdminSection() {
-  const { reviews, addReview, updateReview, deleteReview, resetReviews } = useReviews();
+  const {
+    reviews,
+    addReview,
+    updateReview,
+    deleteReview,
+    error: reviewError,
+    retry: retryReviews,
+    saving: savingReview,
+  } = useReviews();
   const [showAddForm, setShowAddForm] = useState(false);
   const [filterCategory, setFilterCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -2410,7 +2422,7 @@ function ReviewsAdminSection() {
     item: "",
     category: "doll" as ReviewItem["category"],
     rating: 5,
-    tag: "Verified Order",
+
     text: "",
     isApproved: true,
     isFeatured: true,
@@ -2430,19 +2442,19 @@ function ReviewsAdminSection() {
   }, [reviews, filterCategory, searchQuery]);
 
   const avgRating = useMemo(() => {
-    if (reviews.length === 0) return 5;
+    if (reviews.length === 0) return "—";
     const total = reviews.reduce((sum, r) => sum + r.rating, 0);
     return (total / reviews.length).toFixed(2);
   }, [reviews]);
 
-  const handleAddSubmit = (e: React.FormEvent) => {
+  const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newReview.handle.trim() || !newReview.text.trim()) {
       alert("Please provide at least a customer handle and review text.");
       return;
     }
 
-    addReview({
+    const saved = await addReview({
       handle: newReview.handle.startsWith("@")
         ? newReview.handle.trim()
         : `@${newReview.handle.trim()}`,
@@ -2450,32 +2462,40 @@ function ReviewsAdminSection() {
       item: newReview.item.trim() || "Handcrafted Crochet",
       category: newReview.category,
       rating: newReview.rating,
-      tag: newReview.tag.trim() || "Verified Order",
+
       text: newReview.text.trim(),
-      date: "Just now",
+
       isApproved: newReview.isApproved,
       isFeatured: newReview.isFeatured,
     });
 
+    if (!saved) return;
     setNewReview({
       handle: "",
       location: "",
       item: "",
       category: "doll",
       rating: 5,
-      tag: "Verified Order",
+
       text: "",
       isApproved: true,
       isFeatured: true,
     });
     setShowAddForm(false);
-    setNotice("New review published! It now reflects live on the /reviews page.");
+    setNotice("Review saved.");
     setTimeout(() => setNotice(null), 3500);
   };
 
   return (
     <div className="space-y-6">
-      {/* Header */}
+      {reviewError && (
+        <div className="cms-notice warning" role="alert">
+          {reviewError}
+          <button className="cms-button" onClick={retryReviews}>
+            Retry
+          </button>
+        </div>
+      )}
       <div className="cms-title cms-secondary">
         <div>
           <h1>Reviews</h1>
@@ -2649,6 +2669,7 @@ function ReviewsAdminSection() {
                   <button
                     key={star}
                     type="button"
+                    aria-label={star + " stars"}
                     onClick={() => setNewReview({ ...newReview, rating: star })}
                     className="p-1 hover:scale-110 transition-transform"
                   >
@@ -2666,16 +2687,14 @@ function ReviewsAdminSection() {
             </div>
 
             <div className="sm:col-span-4">
-              <label htmlFor="admin-field-21" className="block font-bold text-foreground mb-1">
-                Badge Tag
+              <label className="inline-flex items-center gap-2 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={newReview.isFeatured}
+                  onChange={(e) => setNewReview({ ...newReview, isFeatured: e.target.checked })}
+                />
+                Feature on homepage
               </label>
-              <input
-                id="admin-field-21"
-                type="text"
-                value={newReview.tag}
-                onChange={(e) => setNewReview({ ...newReview, tag: e.target.value })}
-                className="w-full rounded-xl border border-white/80 bg-white/90 px-3 py-2 outline-none focus:border-lilac-deep"
-              />
             </div>
 
             <div className="sm:col-span-12">
@@ -2703,6 +2722,7 @@ function ReviewsAdminSection() {
               Cancel
             </button>
             <button
+              disabled={savingReview}
               type="submit"
               className="clay-primary liquid-btn rounded-full px-6 py-2 text-xs font-bold shadow-md"
             >
@@ -2745,7 +2765,7 @@ function ReviewsAdminSection() {
             </div>
 
             <div className="flex items-center justify-between pt-3 border-t border-white/40 text-[11px]">
-              <span className="text-muted-foreground">{rev.date || "Verified patron"}</span>
+              <span className="text-muted-foreground">{rev.date}</span>
 
               <div className="flex items-center gap-2">
                 <button
@@ -3503,6 +3523,7 @@ function SettingsAdminSection({
   catalogError: boolean;
   retry: () => void;
 }) {
+  const { available: checkoutReady, check } = useCheckoutStatus();
   return (
     <div>
       <div className="cms-title">
@@ -3510,7 +3531,14 @@ function SettingsAdminSection({
           <h1>Settings</h1>
           <p>Account access and store connections</p>
         </div>
-        <button className="cms-button" disabled={checking} onClick={retry}>
+        <button
+          className="cms-button"
+          disabled={checking}
+          onClick={() => {
+            retry();
+            check();
+          }}
+        >
           <RefreshCw size={16} />
           {checking ? "Checking…" : "Check connections"}
         </button>
@@ -3556,6 +3584,18 @@ function SettingsAdminSection({
         <section className="cms-panel">
           <IndianRupee />
           <h2>Razorpay</h2>
+          <div className="cms-connection-row w-full" role="status">
+            <strong>Online checkout</strong>
+            <span className={"cms-status " + (checkoutReady ? "delivered" : "pending")}>
+              {checkoutReady === null ? "Checking" : checkoutReady ? "Configured" : "Paused"}
+            </span>
+          </div>
+          {checkoutReady === false && (
+            <p>
+              Customers can request a quote. Check order availability, server keys and the checkout
+              migration.
+            </p>
+          )}
           <p>
             Check transactions, refunds and payment provider settings in Razorpay. This panel does
             not test live charges.

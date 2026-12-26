@@ -2,7 +2,8 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
-import { handleCreateRazorpayOrder, handleVerifyPayment } from "./server/api";
+import { publicCatalog } from "./server/catalog";
+import { handleCreateRazorpayOrder, handleVerifyPayment, checkoutStatus } from "./server/api";
 import { checkRateLimit, getClientIp } from "./server/rate-limiter";
 
 type ServerEntry = {
@@ -92,6 +93,13 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown): Promise<Response> {
     const url = new URL(request.url);
 
+    if (request.method === "GET" && url.pathname === "/api/catalog") {
+      return applySecurityHeaders(await publicCatalog());
+    }
+    if (request.method === "GET" && url.pathname === "/api/checkout-status") {
+      return applySecurityHeaders(await checkoutStatus(env));
+    }
+
     // 1. Secure Server-side API Routing & Defenses
     if (url.pathname.startsWith("/api/")) {
       // A. Sliding-Window Rate Limiting Protection (20 req / minute per IP)
@@ -161,11 +169,7 @@ export default {
           try {
             const originHost = new URL(origin).host;
             const requestHost = url.host;
-            if (
-              originHost !== requestHost &&
-              !originHost.includes("localhost") &&
-              !originHost.includes("127.0.0.1")
-            ) {
+            if (originHost !== requestHost) {
               console.warn(`[SECURITY ALERT] Cross-origin API request blocked from: ${origin}`);
               const forbiddenResponse = new Response(
                 JSON.stringify({ error: "Access Denied: Cross-Origin request blocked." }),
@@ -195,11 +199,7 @@ export default {
             try {
               const refererHost = new URL(referer).host;
               const requestHost = url.host;
-              if (
-                refererHost !== requestHost &&
-                !refererHost.includes("localhost") &&
-                !refererHost.includes("127.0.0.1")
-              ) {
+              if (refererHost !== requestHost) {
                 console.warn(`[SECURITY ALERT] Cross-origin Referer request blocked: ${referer}`);
                 const forbiddenResponse = new Response(
                   JSON.stringify({ error: "Access Denied: Cross-Origin request blocked." }),

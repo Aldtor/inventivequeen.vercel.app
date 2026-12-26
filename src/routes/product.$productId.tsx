@@ -31,6 +31,7 @@ import { toast } from "sonner";
 import { INSTAGRAM_URL, SiteLayout } from "@/components/site/SiteLayout";
 import type { Product, ProductType } from "@/lib/products";
 import { CatalogStatus } from "@/components/site/Discovery";
+import { SaveDesign } from "@/components/site/SavedDesigns";
 import { useProducts } from "@/lib/cms-products";
 import { addToCart, parsePrice } from "@/lib/cart";
 import { useReviews } from "@/lib/cms-reviews";
@@ -89,10 +90,10 @@ function ProductDetailsPage() {
   // Products from CMS
   const allProducts = cmsProducts;
 
-  // Resilient product matching: exact id -> slug -> fuzzy match
+  // Resilient product matching: exact ID or complete slug
   const product: Product | undefined = useMemo(() => {
     if (!productId) return undefined;
-    const cleanId = decodeURIComponent(productId).toLowerCase().trim();
+    const cleanId = productId.toLowerCase().trim();
 
     // 1. Exact ID
     let found = allProducts.find((p) => p.id.toLowerCase() === cleanId);
@@ -109,13 +110,7 @@ function ProductDetailsPage() {
     });
     if (found) return found;
 
-    // 3. Substring / name matching
-    return allProducts.find(
-      (p) =>
-        p.id.toLowerCase().includes(cleanId) ||
-        cleanId.includes(p.id.toLowerCase()) ||
-        p.name.toLowerCase().includes(cleanId),
-    );
+    return undefined;
   }, [allProducts, productId]);
 
   // Images array
@@ -158,25 +153,24 @@ function ProductDetailsPage() {
     }
   }, [profile, user, reviewAuthor]);
 
-  // Reviews matching this specific product (or fallback to its category)
+  // Only show reviews for this product.
   const productReviews = useMemo(() => {
     if (!product) return [];
     const pName = product.name.toLowerCase();
     const exact = approvedReviews.filter((r) => {
       const rItem = r.item.toLowerCase();
-      return rItem === pName || pName.includes(rItem) || rItem.includes(pName);
+      return r.productId ? r.productId === product.id : rItem.trim() === pName.trim();
     });
-    if (exact.length > 0) return exact;
-    return approvedReviews.filter((r) => r.category === product.type);
+    return exact;
   }, [approvedReviews, product]);
 
   const productAvgRating = useMemo(() => {
-    if (productReviews.length === 0) return "5.0";
+    if (productReviews.length === 0) return "—";
     const sum = productReviews.reduce((acc, r) => acc + r.rating, 0);
     return (sum / productReviews.length).toFixed(1);
   }, [productReviews]);
 
-  const handleReviewSubmit = (e: React.FormEvent) => {
+  const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!product) return;
     if (!reviewText.trim()) {
@@ -193,21 +187,21 @@ function ProductDetailsPage() {
 
     setIsSubmittingReview(true);
     try {
-      addReview({
+      const saved = await addReview({
         handle: formattedHandle,
         location: safeLocation,
         text: safeText,
         rating: safeRating,
         item: sanitizeText(product.name, 100),
         category: product.type,
-        tag: "Verified Order",
-        date: "Just now",
-        isApproved: true,
+        productId: product.id,
+        isApproved: false,
         isFeatured: false,
       });
 
-      toast.success("Royal Review Published!", {
-        description: `Thank you for reviewing ${product.name}! Your review is now live.`,
+      if (!saved) throw new Error("Submission failed");
+      toast.success("Review submitted", {
+        description: `Thank you for reviewing ${product.name}! It will appear after approval.`,
       });
 
       setReviewText("");
@@ -223,12 +217,14 @@ function ProductDetailsPage() {
   // Reset image index when switching products
   useEffect(() => {
     setActiveImageIndex(0);
+    setCustomNote("");
     setQuantity(1);
+    setActiveTab("details");
     setAdded(false);
   }, [productId]);
 
   // Pricing calculations
-  const displayPrice = product?.sellingPrice || product?.price || "₹1,499";
+  const displayPrice = product?.sellingPrice || product?.price || "Request a quote";
   const numPrice = parsePrice(displayPrice);
   const originalPrice = product?.originalPrice;
   const discountPercent = product?.discountPercent;
@@ -255,7 +251,7 @@ function ProductDetailsPage() {
         id: product.id,
         name: product.name,
         price: displayPrice,
-        numericPrice: numPrice || 999,
+        numericPrice: numPrice,
         image: images[0] || "",
         note: safeNote,
       },
@@ -276,7 +272,7 @@ function ProductDetailsPage() {
         id: product.id,
         name: product.name,
         price: displayPrice,
-        numericPrice: numPrice || 999,
+        numericPrice: numPrice,
         image: images[0] || "",
         note: safeNote,
       },
@@ -285,12 +281,22 @@ function ProductDetailsPage() {
     navigate({ to: "/checkout" });
   };
 
-  const handleShare = () => {
-    if (typeof window !== "undefined") {
-      navigator.clipboard.writeText(window.location.href);
+  const handleShare = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: product?.name || "Inventive Queen",
+          url: window.location.href,
+        });
+        return;
+      }
+      await navigator.clipboard.writeText(window.location.href);
       setCopiedLink(true);
       toast.success("Product link copied to clipboard!");
       setTimeout(() => setCopiedLink(false), 2000);
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError"))
+        window.prompt("Copy this link", window.location.href);
     }
   };
 
@@ -374,6 +380,7 @@ function ProductDetailsPage() {
                 </span>
               </nav>
 
+              <SaveDesign design={{ id: product.id, name: product.name, image: images[0] || "" }} />
               <button
                 type="button"
                 onClick={handleShare}
@@ -551,19 +558,23 @@ function ProductDetailsPage() {
 
               {/* Reviews & Social Proof */}
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                <div className="flex items-center gap-1 text-amber-400">
-                  {[...Array(5)].map((_, i) => (
-                    <Star
-                      key={i}
-                      className={`size-4 ${
-                        i < Math.round(Number(productAvgRating))
-                          ? "fill-amber-400 text-amber-400"
-                          : "fill-amber-100 text-amber-200"
-                      }`}
-                    />
-                  ))}
-                </div>
-                <span className="text-xs font-black text-foreground">{productAvgRating}</span>
+                {!!productReviews.length && (
+                  <>
+                    <div className="flex items-center gap-1 text-amber-400">
+                      {[...Array(5)].map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`size-4 ${
+                            i < Math.round(Number(productAvgRating))
+                              ? "fill-amber-400 text-amber-400"
+                              : "fill-amber-100 text-amber-200"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="text-xs font-black text-foreground">{productAvgRating}</span>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -628,6 +639,7 @@ function ProductDetailsPage() {
                   Customization Instructions / Reference Note (Optional)
                 </label>
                 <textarea
+                  maxLength={500}
                   value={customNote}
                   onChange={(e) => setCustomNote(e.target.value)}
                   placeholder="Specify custom hair colour, outfit details, flower wrapping colours, or a gift card message..."
@@ -660,7 +672,8 @@ function ProductDetailsPage() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setQuantity((q) => q + 1)}
+                      disabled={quantity >= 99}
+                      onClick={() => setQuantity((q) => Math.min(q + 1, 99))}
                       className="flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-accent transition-colors cursor-pointer"
                       title="Increase quantity"
                     >
@@ -680,6 +693,7 @@ function ProductDetailsPage() {
                 <div className="flex flex-col xl:flex-row items-center gap-3">
                   <button
                     type="button"
+                    disabled={!numPrice}
                     onClick={handleBuyNow}
                     className="clay-primary liquid-btn w-full xl:flex-1 rounded-full py-4 px-6 text-sm sm:text-base font-bold text-center shadow-lg hover:scale-102 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
                   >
@@ -689,6 +703,7 @@ function ProductDetailsPage() {
 
                   <button
                     type="button"
+                    disabled={!numPrice}
                     onClick={handleAddToCart}
                     className={`w-full xl:flex-1 rounded-full py-4 px-6 text-sm sm:text-base font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer ${
                       added
@@ -993,10 +1008,8 @@ function ProductDetailsPage() {
                         </h3>
                         <p className="text-xs text-muted-foreground">
                           {productReviews.length}{" "}
-                          {productReviews.length === 1
-                            ? "verified patron review"
-                            : "verified patron reviews"}{" "}
-                          for handcrafted creations
+                          {productReviews.length === 1 ? "customer review" : "customer reviews"} for
+                          this design
                         </p>
                       </div>
                     </div>
@@ -1051,9 +1064,6 @@ function ProductDetailsPage() {
                                     <p className="text-xs font-bold text-lilac-deep">
                                       {rev.handle}
                                     </p>
-                                    <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 border border-emerald-200/60">
-                                      <Check className="size-2.5" /> Verified
-                                    </span>
                                   </div>
                                   <p className="text-[10px] text-muted-foreground">
                                     {rev.location} · {rev.date}
@@ -1176,6 +1186,7 @@ function ProductDetailsPage() {
             <div className="flex items-center gap-2 flex-shrink-0">
               <button
                 type="button"
+                disabled={!numPrice}
                 onClick={handleAddToCart}
                 className={`grid size-11 place-items-center rounded-full text-xs font-bold transition-all ${
                   added ? "bg-emerald-600 text-white" : "clay text-lilac-deep hover:bg-white/60"
@@ -1187,6 +1198,7 @@ function ProductDetailsPage() {
 
               <button
                 type="button"
+                disabled={!numPrice}
                 onClick={handleBuyNow}
                 className="clay-primary liquid-btn rounded-full py-2.5 px-4 text-xs font-bold shadow-md active:scale-95"
               >
@@ -1204,121 +1216,131 @@ function ProductDetailsPage() {
               <DialogDescription className="mt-1">For {product.name}</DialogDescription>
             </div>
             {/* Form */}
-            <form onSubmit={handleReviewSubmit} className="space-y-4">
-              {/* Rating Picker */}
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                  Your Rating <span className="text-rose-500">*</span>
-                </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex items-center">
-                    {[1, 2, 3, 4, 5].map((star) => {
-                      const isFilled =
-                        reviewHoverRating > 0 ? star <= reviewHoverRating : star <= reviewRating;
-                      return (
-                        <button
-                          key={star}
-                          aria-pressed={reviewRating === star}
-                          type="button"
-                          onClick={() => setReviewRating(star)}
-                          onMouseEnter={() => setReviewHoverRating(star)}
-                          onMouseLeave={() => setReviewHoverRating(0)}
-                          className="grid size-11 place-items-center rounded-lg hover:scale-110 active:scale-95 transition-all cursor-pointer"
-                          title={`${star} Star${star > 1 ? "s" : ""}`}
-                        >
-                          <Star
-                            className={`size-7 ${
-                              isFilled
-                                ? "fill-amber-400 text-amber-400 filter drop-shadow-xs"
-                                : "fill-slate-100 text-slate-300"
-                            }`}
-                          />
-                        </button>
-                      );
-                    })}
+            {!user ? (
+              <Link
+                className="pill violet"
+                to="/login"
+                search={{ redirect: "/product/" + encodeURIComponent(product.id) }}
+              >
+                Sign in to review
+              </Link>
+            ) : (
+              <form onSubmit={handleReviewSubmit} className="space-y-4">
+                {/* Rating Picker */}
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                    Your Rating <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center">
+                      {[1, 2, 3, 4, 5].map((star) => {
+                        const isFilled =
+                          reviewHoverRating > 0 ? star <= reviewHoverRating : star <= reviewRating;
+                        return (
+                          <button
+                            key={star}
+                            aria-pressed={reviewRating === star}
+                            type="button"
+                            onClick={() => setReviewRating(star)}
+                            onMouseEnter={() => setReviewHoverRating(star)}
+                            onMouseLeave={() => setReviewHoverRating(0)}
+                            className="grid size-11 place-items-center rounded-lg hover:scale-110 active:scale-95 transition-all cursor-pointer"
+                            title={`${star} Star${star > 1 ? "s" : ""}`}
+                          >
+                            <Star
+                              className={`size-7 ${
+                                isFilled
+                                  ? "fill-amber-400 text-amber-400 filter drop-shadow-xs"
+                                  : "fill-slate-100 text-slate-300"
+                              }`}
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full ml-2">
+                      {reviewHoverRating > 0 ? reviewHoverRating : reviewRating} of 5 Stars
+                    </span>
                   </div>
-                  <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full ml-2">
-                    {reviewHoverRating > 0 ? reviewHoverRating : reviewRating} of 5 Stars
-                  </span>
                 </div>
-              </div>
 
-              {/* Name / Handle */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Name / Handle */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="review-author"
+                      className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5"
+                    >
+                      Your Name / Handle
+                    </label>
+                    <input
+                      id="review-author"
+                      type="text"
+                      placeholder="@your_insta or Name"
+                      value={reviewAuthor}
+                      onChange={(e) => setReviewAuthor(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:bg-white focus:border-lilac-deep focus:ring-3 focus:ring-lilac-deep/15 transition-all"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="review-city"
+                      className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5"
+                    >
+                      City / Location
+                    </label>
+                    <input
+                      id="review-city"
+                      type="text"
+                      placeholder="e.g. Mumbai, Bengaluru"
+                      value={reviewLocation}
+                      onChange={(e) => setReviewLocation(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:bg-white focus:border-lilac-deep focus:ring-3 focus:ring-lilac-deep/15 transition-all"
+                    />
+                  </div>
+                </div>
+
+                {/* Review Text */}
                 <div>
                   <label
-                    htmlFor="review-author"
+                    htmlFor="review-text"
                     className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5"
                   >
-                    Your Name / Handle
+                    Your Review &amp; Experience <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    id="review-author"
-                    type="text"
-                    placeholder="@your_insta or Name"
-                    value={reviewAuthor}
-                    onChange={(e) => setReviewAuthor(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:bg-white focus:border-lilac-deep focus:ring-3 focus:ring-lilac-deep/15 transition-all"
+                  <textarea
+                    id="review-text"
+                    rows={4}
+                    required
+                    placeholder="What did you like? What could be better?"
+                    value={reviewText}
+                    onChange={(e) => setReviewText(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:bg-white focus:border-lilac-deep focus:ring-3 focus:ring-lilac-deep/15 transition-all resize-none"
                   />
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="review-city"
-                    className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5"
+                {/* Actions */}
+                <div className="pt-2 flex flex-wrap items-center justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsAddReviewOpen(false)}
+                    className="clay rounded-full px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
                   >
-                    City / Location
-                  </label>
-                  <input
-                    id="review-city"
-                    type="text"
-                    placeholder="e.g. Mumbai, Bengaluru"
-                    value={reviewLocation}
-                    onChange={(e) => setReviewLocation(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:bg-white focus:border-lilac-deep focus:ring-3 focus:ring-lilac-deep/15 transition-all"
-                  />
+                    Cancel
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={isSubmittingReview}
+                    className="clay-primary liquid-btn inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-bold shadow-md cursor-pointer disabled:opacity-50"
+                  >
+                    <Sparkles className="size-3.5 text-amber-300" />
+                    <span>{isSubmittingReview ? "Submitting..." : "Submit review"}</span>
+                  </button>
                 </div>
-              </div>
-
-              {/* Review Text */}
-              <div>
-                <label
-                  htmlFor="review-text"
-                  className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5"
-                >
-                  Your Review &amp; Experience <span className="text-rose-500">*</span>
-                </label>
-                <textarea
-                  id="review-text"
-                  rows={4}
-                  required
-                  placeholder="What did you like? What could be better?"
-                  value={reviewText}
-                  onChange={(e) => setReviewText(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:bg-white focus:border-lilac-deep focus:ring-3 focus:ring-lilac-deep/15 transition-all resize-none"
-                />
-              </div>
-
-              {/* Actions */}
-              <div className="pt-2 flex flex-wrap items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setIsAddReviewOpen(false)}
-                  className="clay rounded-full px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={isSubmittingReview}
-                  className="clay-primary liquid-btn inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-bold shadow-md cursor-pointer disabled:opacity-50"
-                >
-                  <Sparkles className="size-3.5 text-amber-300" />
-                  <span>{isSubmittingReview ? "Submitting..." : "Publish Review"}</span>
-                </button>
-              </div>
-            </form>
+              </form>
+            )}
           </DialogContent>
         </Dialog>
         <Dialog open={isZoomOpen} onOpenChange={setIsZoomOpen}>

@@ -11,7 +11,10 @@ import {
   Instagram,
 } from "lucide-react";
 import { SiteLayout } from "@/components/site/SiteLayout";
-import { collections, INSTAGRAM_URL } from "@/lib/collections";
+import { SaveDesign } from "@/components/site/SavedDesigns";
+import teddyPoster from "@/assets/videos/teddy-1.webp";
+import bookmarkPoster from "@/assets/videos/bookmark.webp";
+import { examples, collections, INSTAGRAM_URL } from "@/lib/collections";
 import { ShopSearch, QueenieGuide } from "@/components/site/Discovery";
 import { useProducts } from "@/lib/cms-products";
 import { useReviews } from "@/lib/cms-reviews";
@@ -183,18 +186,51 @@ function Home() {
           </div>
           <div className="collection-grid">
             {products.slice(0, 8).map((p) => (
-              <Link
-                key={p.id}
-                className="studio-product"
-                to="/product/$productId"
-                params={{ productId: p.id }}
-              >
-                <div>
-                  <img src={p.images[0] || logo} loading="lazy" alt="" width="400" height="400" />
-                </div>
-                <h3>{p.name}</h3>
-                <p>{getProductPricing(p).sellingPrice}</p>
-              </Link>
+              <div key={p.id} className="design-tile">
+                <SaveDesign design={{ id: p.id, name: p.name, image: p.images[0] || logo }} />
+                <Link
+                  className="studio-product"
+                  to="/product/$productId"
+                  params={{ productId: p.id }}
+                >
+                  <div>
+                    <img src={p.images[0] || logo} loading="lazy" alt="" width="400" height="400" />
+                  </div>
+                  <h3>{p.name}</h3>
+                  <p>{getProductPricing(p).sellingPrice}</p>
+                </Link>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {!products.length && (
+        <section className="home-section studio-ideas">
+          <div className="section-title">
+            <h2>Design ideas</h2>
+            <ShopSearch>
+              <button className="text-link">
+                Explore all <ArrowRight size={18} />
+              </button>
+            </ShopSearch>
+          </div>
+          <p>Save a favourite or choose a design to personalise with Queenie.</p>
+          <div className="collection-grid">
+            {examples.slice(1, 5).map((idea) => (
+              <div key={idea.name} className="design-tile">
+                <SaveDesign design={{ name: idea.name, image: idea.image }} />
+                <QueenieGuide example={idea}>
+                  <button className="studio-product group w-full text-left">
+                    <div>
+                      <img src={idea.image} loading="lazy" alt="" width="400" height="400" />
+                    </div>
+                    <h3>{idea.name}</h3>
+                    <p className="inline-flex gap-1 items-center">
+                      Customise <ArrowRight size={15} />
+                    </p>
+                  </button>
+                </QueenieGuide>
+              </div>
             ))}
           </div>
         </section>
@@ -215,7 +251,8 @@ function Home() {
           controls
           muted
           playsInline
-          preload="metadata"
+          poster={bookmarkPoster}
+          preload="none"
           src={videoBookmark}
         />
         <video
@@ -223,7 +260,8 @@ function Home() {
           controls
           muted
           playsInline
-          preload="metadata"
+          poster={teddyPoster}
+          preload="none"
           src={videoTeddy}
         />
       </section>

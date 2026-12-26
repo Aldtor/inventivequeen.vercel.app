@@ -24,6 +24,7 @@ import logo from "@/assets/logo.png";
 import { addToCart, getCartCount, parsePrice } from "@/lib/cart";
 import { useAuth } from "@/lib/auth";
 import { useStoreSettings } from "@/lib/store-settings";
+import { SavedDesigns, SaveDesign } from "./SavedDesigns";
 import { CookieConsent } from "./CookieConsent";
 import { collections, INSTAGRAM_URL } from "@/lib/collections";
 import { ShopSearch, QueenieGuide } from "./Discovery";
@@ -191,6 +192,7 @@ function Header() {
               <Search />
             </button>
           </ShopSearch>
+          <SavedDesigns />
           <DropdownMenu>
             <DropdownMenuTrigger className="account" aria-label="Account">
               <User />
@@ -206,7 +208,7 @@ function Header() {
           </DropdownMenu>
           <Link to="/checkout" aria-label={`Basket, ${cartCount} items`}>
             <ShoppingBag />
-            <span key={cartCount}>{cartCount}</span>
+            {cartCount > 0 && <span key={cartCount}>{cartCount}</span>}
           </Link>
           <DropdownMenu>
             <DropdownMenuTrigger className="mobile-nav" aria-label="Menu">
@@ -412,7 +414,7 @@ export function PriceCard({
       id: productId,
       name,
       price,
-      numericPrice: numPrice || 999,
+      numericPrice: numPrice,
       image,
     });
     setAdded(true);
@@ -426,7 +428,7 @@ export function PriceCard({
       id: productId,
       name,
       price,
-      numericPrice: numPrice || 999,
+      numericPrice: numPrice,
       image,
     });
     navigate({ to: "/checkout" });
@@ -434,6 +436,7 @@ export function PriceCard({
 
   return (
     <article className="product-tile group overflow-hidden img-hover-zoom flex flex-col justify-between transition-all duration-300 hover:shadow-xl relative rounded-[2rem]">
+      <SaveDesign design={{ id: productId, name, image }} />
       <Link
         to="/product/$productId"
         params={{ productId }}
@@ -483,6 +486,7 @@ export function PriceCard({
         <div className="product-buttons pt-3 flex items-center gap-2">
           <button
             type="button"
+            disabled={!numPrice}
             onClick={handleBuyNow}
             className="clay-primary liquid-btn flex-1 rounded-full py-2.5 px-3 sm:px-4 text-xs sm:text-sm font-bold shadow-md hover:scale-102 active:scale-95 transition-all text-center cursor-pointer"
           >
@@ -490,6 +494,7 @@ export function PriceCard({
           </button>
           <button
             type="button"
+            disabled={!numPrice}
             onClick={handleAddToCart}
             className={`clay flex-1 rounded-full py-2.5 px-2.5 sm:px-3.5 text-xs sm:text-sm font-bold transition-all cursor-pointer text-center ${
               added

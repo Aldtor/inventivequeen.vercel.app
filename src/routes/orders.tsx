@@ -40,7 +40,7 @@ export const Route = createFileRoute("/orders")({
 });
 
 const STATUS_STEPS: { status: OrderStatus; label: string; desc: string }[] = [
-  { status: "confirmed", label: "Order Placed", desc: "Payment verified via Razorpay" },
+  { status: "confirmed", label: "Order Placed", desc: "Payment confirmed" },
   { status: "crafting", label: "Hand-Crafting", desc: "Crocheting stitch-by-stitch" },
   { status: "shipped", label: "Dispatched", desc: "Packed safely with tracking" },
   { status: "delivered", label: "Delivered", desc: "Arrived at your doorstep" },
@@ -150,8 +150,12 @@ function OrdersPage() {
     }
     setDeletingId(orderId);
     try {
-      await supabase.from("order_items").delete().eq("order_id", orderId);
-      const { error } = await supabase.from("orders").delete().eq("id", orderId);
+      const { error } = await supabase
+        .from("orders")
+        .delete()
+        .eq("id", orderId)
+        .select("id")
+        .single();
       if (error) throw error;
       setOrders((prev) => prev.filter((o) => o.id !== orderId));
     } catch (err) {
@@ -172,6 +176,7 @@ function OrdersPage() {
             price: item.price_text || `₹${item.unit_price}`,
             numericPrice: item.unit_price,
             image: item.image_url || logo,
+            note: item.custom || undefined,
           },
           item.quantity || 1,
         );
@@ -488,21 +493,12 @@ function OrdersPage() {
                             <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
                             {refreshing ? "Checking…" : "Check status"}
                           </button>
-                          <button
-                            onClick={() => handleRetryOrder(order)}
-                            className="clay inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold text-lilac-deep bg-white/70 border border-white hover:bg-white active:scale-95 transition-all"
+                          <Link
+                            className="clay rounded-full inline-flex items-center px-4 py-2 text-xs font-semibold"
+                            to="/contact"
                           >
-                            <RefreshCw className="size-3.5" /> Re-order
-                          </button>
-                          <button
-                            onClick={() => handleDeleteOrder(order.id)}
-                            disabled={deletingId === order.id}
-                            className="clay inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 active:scale-95 transition-all disabled:opacity-50"
-                            title="Remove this incomplete order from your list"
-                          >
-                            <Trash2 className="size-3.5" />
-                            {deletingId === order.id ? "Removing..." : "Remove"}
-                          </button>
+                            Contact us
+                          </Link>
                         </div>
                       </div>
                     </div>
@@ -523,11 +519,7 @@ function OrdersPage() {
                               <Link
                                 to="/product/$productId"
                                 params={{
-                                  productId: item.product_name
-                                    .toLowerCase()
-                                    .replace(/[^\w\s-]/g, "")
-                                    .trim()
-                                    .replace(/\s+/g, "-"),
+                                  productId: item.product_id,
                                 }}
                                 className="size-12 rounded-xl bg-white shadow-xs border border-purple-100/80 overflow-hidden shrink-0 flex items-center justify-center p-0.5 hover:opacity-80 transition-opacity"
                               >
@@ -544,16 +536,13 @@ function OrdersPage() {
                                 <Link
                                   to="/product/$productId"
                                   params={{
-                                    productId: item.product_name
-                                      .toLowerCase()
-                                      .replace(/[^\w\s-]/g, "")
-                                      .trim()
-                                      .replace(/\s+/g, "-"),
+                                    productId: item.product_id,
                                   }}
                                   className="font-display text-sm font-bold text-lilac-deep hover:text-primary transition-colors truncate block"
                                 >
                                   {item.product_name}
                                 </Link>
+                                {item.custom && <p className="basket-note">{item.custom}</p>}
                                 <p className="text-xs text-muted-foreground">
                                   Qty: {item.quantity} × ₹{item.unit_price?.toLocaleString("en-IN")}
                                 </p>

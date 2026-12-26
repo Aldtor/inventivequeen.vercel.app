@@ -1,344 +1,271 @@
-/**
- * Inventive Queen Secure Server API Handlers
- *
- * Implements server-side Razorpay order generation and cryptographic HMAC
- * payment signature verification with Supabase RPC confirmation.
- */
+import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import { sanitizeText, validatePincode, verifyRazorpaySignature } from "../lib/security.ts";
+import { parsePrice } from "../lib/cart.ts";
 
-import { verifyRazorpaySignature, sanitizeText } from "../lib/security";
+const textField = (limit: number) =>
+  z
+    .string()
+    .trim()
+    .max(limit)
+    .transform((s) => sanitizeText(s, limit));
+const required = (limit: number) => textField(limit).refine(Boolean);
+const checkoutInput = z.object({
+  name: required(100),
+  phone: z.string().regex(/^[6-9]\d{9}$/),
+  address: required(360),
+  pincode: z
+    .string()
+    .regex(/^\d{6}$/)
+    .refine(validatePincode),
+  gift: textField(500).optional(),
+  coupon: z.string().trim().max(64).toUpperCase().optional(),
+  items: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(160),
+        quantity: z.number().int().min(1).max(99),
+        note: textField(500).optional(),
+      }),
+    )
+    .min(1)
+    .max(100),
+  amount: z.number().int().min(100).max(10_000_000),
+});
+const paymentInput = z.object({
+  order_id: z.string().uuid(),
+  razorpay_order_id: z.string().regex(/^order_[a-zA-Z0-9]{1,64}$/),
+  razorpay_payment_id: z.string().regex(/^pay_[a-zA-Z0-9]{1,64}$/),
+  razorpay_signature: z.string().regex(/^[a-fA-F0-9]{64}$/),
+});
 
-const RAZORPAY_ORDERS_URL = "https://api.razorpay.com/v1/orders";
-
-interface CreateOrderPayload {
-  amount?: number | string;
-  currency?: string;
-  receipt?: string;
-  order_id?: string;
+function response(body: unknown, status = 200) {
+  return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
+const fail = (error: string, status: number) => response({ error }, status);
+const unavailable = () => fail("Online payment is unavailable. Your basket is saved.", 503);
 
-interface VerifyPaymentPayload {
-  razorpay_order_id?: string;
-  razorpay_payment_id?: string;
-  razorpay_signature?: string;
-  order_id?: string;
-}
-
-interface RazorpayOrderResponse {
-  id?: string;
-  amount?: number;
-  currency?: string;
-  error?: {
-    description?: string;
-    message?: string;
-  };
-}
-
-interface DbOrderRow {
-  id: string;
-  amount_total: number;
-  payment_status: string;
-}
-
-const DEFAULT_SERVER_ENV_FALLBACKS: Record<string, string> = {
-  VITE_SUPABASE_URL: "https://fsttdvcntqlhnjdhogic.supabase.co",
-  VITE_SUPABASE_ANON_KEY:
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZzdHRkdmNudHFsaG5qZGhvZ2ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyMzM3NDEsImV4cCI6MjA4OTgwOTc0MX0.x_TD4obU3gD4gpMUXhvYOxrbkUix_z5LVjt1vQq8tW4",
-  VITE_RAZORPAY_KEY_ID: "rzp_live_TYUEKLyErpyGRl",
-  RAZORPAY_KEY_ID: "rzp_live_TYUEKLyErpyGRl",
-  RAZORPAY_KEY_SECRET: "NM1DhHxwAPDodXV1wVQ6CRHW",
-};
-
-function getEnv(name: string, env?: unknown): string {
-  if (env && typeof env === "object" && name in env) {
-    const val = (env as Record<string, unknown>)[name];
-    if (typeof val === "string" && val) return val;
+function configuration(env: unknown) {
+  function read(name: string): string {
+    const value =
+      (env as Record<string, unknown> | undefined)?.[name] ??
+      (typeof process !== "undefined" ? process.env[name] : undefined);
+    return typeof value === "string" ? value.trim() : "";
   }
-  if (typeof process !== "undefined" && process.env && process.env[name]) {
-    return process.env[name]!;
-  }
-  return DEFAULT_SERVER_ENV_FALLBACKS[name] || "";
+  const url = read("VITE_SUPABASE_URL") || read("SUPABASE_URL");
+  const service = read("SUPABASE_SECRET_KEY") || read("SUPABASE_SERVICE_ROLE_KEY");
+  const key = read("RAZORPAY_KEY_ID") || read("VITE_RAZORPAY_KEY_ID");
+  const secret = read("RAZORPAY_KEY_SECRET");
+  if (!url.startsWith("https://") || !service || !key || !secret) return null;
+  const db = createClient(url, service, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: {
+      fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(9000) }),
+    },
+  });
+  return { db, key, secret };
+}
+type Config = NonNullable<ReturnType<typeof configuration>>;
+
+async function isReady({ db }: Config) {
+  const [schema, store] = await Promise.all([
+    db.from("orders").select("razorpay_order_id").limit(0),
+    db.from("site_settings").select("settings").eq("id", "global").maybeSingle(),
+  ]);
+  return !schema.error && !store.error && store.data?.settings?.isStoreOpen !== false;
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
+export async function checkoutStatus(env?: unknown) {
+  try {
+    const config = configuration(env);
+    return response({ available: !!config && (await isReady(config)) });
+  } catch {
+    return response({ available: false });
+  }
+}
+
+async function gateway(config: Config, path: string, body?: unknown) {
+  const res = await fetch("https://api.razorpay.com/v1/" + path, {
+    method: body ? "POST" : "GET",
     headers: {
       "Content-Type": "application/json",
-      "Cache-Control": "no-store, no-cache, must-revalidate",
-      "X-Content-Type-Options": "nosniff",
-      "X-Frame-Options": "DENY",
+      Authorization: "Basic " + btoa(config.key + ":" + config.secret),
     },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(10000),
+    redirect: "error",
+  });
+  return res.ok ? await res.json() : null;
+}
+
+async function authenticated<T extends z.ZodTypeAny>(
+  request: Request,
+  env: unknown,
+  schema: T,
+  handle: (config: Config, userId: string, input: z.output<T>) => Promise<Response>,
+) {
+  if (request.method !== "POST") return fail("Method not allowed", 405);
+  const token = request.headers.get("Authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+  if (!token) return fail("Please sign in again.", 401);
+  const input = schema.safeParse(await request.json().catch(() => null));
+  if (!input.success) return fail("Check your order details and try again.", 400);
+  try {
+    const config = configuration(env);
+    if (!config) return unavailable();
+    const { data, error } = await config.db.auth.getUser(token);
+    if (error || !data.user) return fail("Please sign in again.", 401);
+    return await handle(config, data.user.id, input.data);
+  } catch {
+    return unavailable();
+  }
+}
+
+async function discountFor(db: Config["db"], code: string, subtotal: number) {
+  const { data: coupon, error } = await db
+    .from("coupons")
+    .select("*")
+    .eq("code", code)
+    .eq("is_active", true)
+    .maybeSingle();
+  if (
+    error ||
+    !coupon ||
+    coupon.min_order_value > subtotal ||
+    (coupon.starts_at && Date.parse(coupon.starts_at) > Date.now()) ||
+    (coupon.expires_at && Date.parse(coupon.expires_at) <= Date.now()) ||
+    (coupon.usage_limit != null && coupon.usage_count >= coupon.usage_limit)
+  )
+    return null;
+  const amount =
+    coupon.discount_type === "percentage"
+      ? Math.round((subtotal * Number(coupon.discount_value)) / 100)
+      : Number(coupon.discount_value);
+  return Math.min(amount, Number(coupon.max_discount_cap ?? subtotal), subtotal);
+}
+
+export function handleCreateRazorpayOrder(request: Request, env?: unknown) {
+  return authenticated(request, env, checkoutInput, async (config, userId, input) => {
+    const { db } = config;
+    if (!(await isReady(config))) return unavailable();
+    const ids = [...new Set(input.items.map((i) => i.id))];
+    const { data, error } = await db
+      .from("cms_products")
+      .select("id,name,price,selling_price,images")
+      .in("id", ids)
+      .eq("is_active", true);
+    if (error) return unavailable();
+    const catalogue = new Map(data.map((p) => [p.id, p]));
+    const items = [];
+    let subtotal = 0;
+    for (const line of input.items) {
+      const product = catalogue.get(line.id);
+      const price = product?.selling_price || product?.price;
+      const units = parsePrice(price);
+      if (!product || !units) return fail("A design is unavailable. Review your basket.", 409);
+      subtotal += units * line.quantity;
+      items.push({
+        product_id: product.id,
+        product_name: product.name,
+        price_text: price,
+        unit_price: units,
+        quantity: line.quantity,
+        image_url: product.images?.[0] || null,
+        custom: line.note || null,
+      });
+    }
+    const discount = input.coupon ? await discountFor(db, input.coupon, subtotal) : 0;
+    if (discount === null)
+      return fail("That coupon is no longer available. Remove it and try again.", 409);
+    const amount = Math.round((subtotal - discount) * 100);
+    if (amount !== input.amount)
+      return fail("The price has changed. Refresh your basket before paying.", 409);
+    const id = crypto.randomUUID();
+    const number = "IQ-" + id.slice(0, 13).toUpperCase();
+    const order = await gateway(config, "orders", { amount, currency: "INR", receipt: id });
+    if (
+      !/^order_[a-zA-Z0-9]{1,64}$/.test(order?.id) ||
+      order.amount !== amount ||
+      order.currency !== "INR" ||
+      order.receipt !== id
+    ) {
+      return fail("Razorpay couldn't open this order. You haven't been charged.", 502);
+    }
+    // Don't open checkout until the pending order and every custom line are durable.
+    const { data: saved, error: saveError } = await db.rpc("prepare_store_checkout", {
+      p_order: {
+        id,
+        order_number: number,
+        razorpay_order_id: order.id,
+        user_id: userId,
+        customer_name: input.name,
+        phone: input.phone,
+        address: input.address,
+        pincode: input.pincode,
+        gift_note: input.gift || null,
+        amount_total: amount / 100,
+        admin_notes: input.coupon ? "Coupon " + input.coupon + " (−₹" + discount + ")" : null,
+      },
+      p_items: items,
+    });
+    if (saveError || saved !== true) return unavailable();
+    return response({
+      id,
+      order_number: number,
+      order_id: order.id,
+      key: config.key,
+      amount,
+      currency: "INR",
+    });
   });
 }
 
-/**
- * Handles POST /api/create-razorpay-order
- */
-export async function handleCreateRazorpayOrder(
-  request: Request,
-  env?: unknown,
-): Promise<Response> {
-  if (request.method !== "POST") {
-    return jsonResponse({ error: "Method not allowed" }, 405);
-  }
-
-  const keyId = getEnv("RAZORPAY_KEY_ID", env) || getEnv("VITE_RAZORPAY_KEY_ID", env);
-  const keySecret = getEnv("RAZORPAY_KEY_SECRET", env);
-
-  if (!keyId || !keySecret) {
-    return jsonResponse({ error: "Razorpay credentials are not configured on server." }, 500);
-  }
-
-  let body: CreateOrderPayload;
-  try {
-    body = (await request.json()) as CreateOrderPayload;
-  } catch {
-    return jsonResponse({ error: "Invalid JSON payload" }, 400);
-  }
-
-  const { amount, currency = "INR", receipt, order_id } = body || {};
-  let parsedAmount = Math.round(Number(amount));
-
-  if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-    return jsonResponse({ error: "Invalid order amount specified." }, 400);
-  }
-  if (parsedAmount > 10_000_000) {
-    return jsonResponse({ error: "Order amount exceeds maximum transaction threshold." }, 400);
-  }
-
-  const cleanCurrency = sanitizeText(currency || "INR", 3).toUpperCase();
-  if (cleanCurrency !== "INR") {
-    return jsonResponse({ error: "Only INR currency is supported." }, 400);
-  }
-
-  const cleanReceipt = sanitizeText(receipt, 40);
-  const cleanOrderId = sanitizeText(order_id, 40);
-
-  // Integrity check: Cross-validate amount against Supabase database order record
-  if (cleanOrderId) {
-    const supabaseUrl = getEnv("VITE_SUPABASE_URL", env);
-    const supabaseKey =
-      getEnv("SUPABASE_SERVICE_ROLE_KEY", env) || getEnv("VITE_SUPABASE_ANON_KEY", env);
-
-    if (supabaseUrl && supabaseKey) {
-      try {
-        const orderCheckRes = await fetch(
-          `${supabaseUrl}/rest/v1/orders?id=eq.${encodeURIComponent(cleanOrderId)}&select=id,amount_total,payment_status`,
-          {
-            headers: {
-              apikey: supabaseKey,
-              Authorization: `Bearer ${supabaseKey}`,
-            },
-          },
-        );
-
-        if (orderCheckRes.ok) {
-          const rows = (await orderCheckRes.json()) as DbOrderRow[];
-          if (rows && rows.length > 0 && rows[0]) {
-            const dbOrder = rows[0];
-            if (dbOrder.payment_status === "paid") {
-              return jsonResponse({ error: "Order has already been paid and finalized." }, 400);
-            }
-            const expectedPaise = Math.round(Number(dbOrder.amount_total) * 100);
-            if (expectedPaise > 0 && Math.abs(expectedPaise - parsedAmount) > 1) {
-              console.warn(
-                `[SECURITY ALERT] Order amount tampering detected! Client sent: ${parsedAmount}, Database requires: ${expectedPaise}`,
-              );
-              return jsonResponse(
-                { error: "Order price discrepancy detected. Integrity check failed." },
-                400,
-              );
-            }
-            parsedAmount = expectedPaise;
-          }
-        }
-      } catch (dbErr) {
-        console.warn(
-          "Could not cross-check order price from DB, falling back to validated payload:",
-          dbErr,
-        );
-      }
+export function handleVerifyPayment(request: Request, env?: unknown) {
+  return authenticated(request, env, paymentInput, async (config, userId, input) => {
+    const { data: order, error } = await config.db
+      .from("orders")
+      .select("id,razorpay_order_id,amount_total,payment_id,payment_status,status")
+      .eq("id", input.order_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) return unavailable();
+    if (!order || !order.razorpay_order_id || order.razorpay_order_id !== input.razorpay_order_id)
+      return fail("Order unavailable.", 404);
+    const paymentId = input.razorpay_payment_id;
+    if (
+      !(await verifyRazorpaySignature(
+        order.razorpay_order_id,
+        paymentId,
+        input.razorpay_signature,
+        config.secret,
+      ))
+    )
+      return fail("Payment could not be verified.", 400);
+    const confirmed = () => response({ success: true, verified: true, db_updated: true });
+    if (order.payment_status === "paid" && order.payment_id === paymentId) return confirmed();
+    if (order.payment_status !== "pending" || order.status !== "pending")
+      return fail("This order has changed.", 409);
+    const payment = await gateway(config, "payments/" + paymentId);
+    const paise = Math.round(Number(order.amount_total) * 100);
+    if (
+      !payment ||
+      payment.id !== paymentId ||
+      payment.order_id !== order.razorpay_order_id ||
+      payment.currency !== "INR" ||
+      payment.amount !== paise ||
+      payment.status !== "captured" ||
+      payment.captured !== true ||
+      payment.amount_refunded > 0
+    ) {
+      return fail("Payment is not confirmed yet. Check your orders before paying again.", 409);
     }
-  }
-
-  if (!Number.isInteger(parsedAmount) || parsedAmount < 100) {
-    return jsonResponse({ error: "Amount must be at least ₹1 (100 paise)." }, 400);
-  }
-
-  // Encode Basic Auth for Razorpay API
-  let authHeader = "";
-  if (typeof Buffer !== "undefined") {
-    authHeader = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-  } else {
-    authHeader = btoa(`${keyId}:${keySecret}`);
-  }
-
-  try {
-    const rzpRes = await fetch(RAZORPAY_ORDERS_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${authHeader}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        amount: parsedAmount,
-        currency: cleanCurrency,
-        receipt: cleanReceipt || undefined,
-      }),
+    const { data: saved, error: saveError } = await config.db.rpc("confirm_store_checkout", {
+      p_id: order.id,
+      p_user: userId,
+      p_gateway_order: order.razorpay_order_id,
+      p_payment: paymentId,
+      p_paise: paise,
     });
-
-    const data = (await rzpRes.json()) as RazorpayOrderResponse;
-
-    if (!rzpRes.ok) {
-      console.error("Razorpay API error:", data);
-      const errMsg =
-        data?.error?.description || data?.error?.message || "Failed to create Razorpay order";
-      return jsonResponse({ error: errMsg }, rzpRes.status === 401 ? 401 : 500);
-    }
-
-    return jsonResponse({
-      order_id: data.id,
-      amount: data.amount,
-      currency: data.currency,
-    });
-  } catch (err) {
-    console.error("Failed to connect to Razorpay:", err);
-    return jsonResponse({ error: "Network error connecting to payment gateway" }, 502);
-  }
-}
-
-/**
- * Handles POST /api/verify-payment
- */
-export async function handleVerifyPayment(request: Request, env?: unknown): Promise<Response> {
-  if (request.method !== "POST") {
-    return jsonResponse({ error: "Method not allowed" }, 405);
-  }
-
-  const keySecret = getEnv("RAZORPAY_KEY_SECRET", env);
-  if (!keySecret) {
-    return jsonResponse({ error: "Razorpay secret is not configured." }, 500);
-  }
-
-  let body: VerifyPaymentPayload;
-  try {
-    body = (await request.json()) as VerifyPaymentPayload;
-  } catch {
-    return jsonResponse({ error: "Invalid JSON payload" }, 400);
-  }
-
-  const { razorpay_order_id, razorpay_payment_id, razorpay_signature, order_id, user_id } =
-    body || {};
-
-  const cleanRazorpayOrderId = sanitizeText(razorpay_order_id, 80);
-  const cleanRazorpayPaymentId = sanitizeText(razorpay_payment_id, 80);
-  const cleanRazorpaySignature = sanitizeText(razorpay_signature, 128);
-  const cleanOrderId = sanitizeText(order_id, 40);
-  const cleanUserId = sanitizeText(user_id, 40);
-
-  if (!cleanRazorpayOrderId || !cleanRazorpayPaymentId || !cleanRazorpaySignature) {
-    return jsonResponse({ error: "Missing or malformed payment verification tokens." }, 400);
-  }
-
-  // Cryptographically verify HMAC-SHA256 signature
-  const isValid = await verifyRazorpaySignature(
-    cleanRazorpayOrderId,
-    cleanRazorpayPaymentId,
-    cleanRazorpaySignature,
-    keySecret,
-  );
-
-  if (!isValid) {
-    console.warn(
-      `[SECURITY ALERT] Payment signature verification failed for payment: ${razorpay_payment_id}`,
-    );
-    return jsonResponse(
-      { error: "Cryptographic signature verification failed. Untrusted payment payload." },
-      400,
-    );
-  }
-
-  let dbUpdated = false;
-
-  // If order_id was provided, update Supabase order record via atomic confirm_order_payment RPC
-  if (cleanOrderId) {
-    const supabaseUrl = getEnv("VITE_SUPABASE_URL", env);
-    const serviceRoleKey = getEnv("SUPABASE_SERVICE_ROLE_KEY", env);
-    const anonKey = getEnv("VITE_SUPABASE_ANON_KEY", env);
-    const incomingAuth = request.headers.get("Authorization");
-
-    // Prefer service role key, else forward caller's authenticated user bearer token
-    const authBearer = serviceRoleKey
-      ? `Bearer ${serviceRoleKey}`
-      : incomingAuth || (anonKey ? `Bearer ${anonKey}` : "");
-
-    const apiKey = anonKey || serviceRoleKey || "";
-
-    if (supabaseUrl && apiKey) {
-      try {
-        // Priority 1: Call confirm_order_payment RPC (SECURITY DEFINER with trigger override)
-        const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/confirm_order_payment`, {
-          method: "POST",
-          headers: {
-            apikey: apiKey,
-            Authorization: authBearer,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            p_order_id: cleanOrderId,
-            p_payment_id: cleanRazorpayPaymentId,
-            p_user_id: cleanUserId || null,
-          }),
-        });
-
-        if (rpcRes.ok) {
-          dbUpdated = true;
-        } else {
-          const rpcErr = await rpcRes.text();
-          console.warn("confirm_order_payment RPC returned non-200:", rpcRes.status, rpcErr);
-
-          // Priority 2: Fallback to direct PATCH if service role key or user auth is active
-          const updateRes = await fetch(
-            `${supabaseUrl}/rest/v1/orders?id=eq.${encodeURIComponent(cleanOrderId)}`,
-            {
-              method: "PATCH",
-              headers: {
-                apikey: apiKey,
-                Authorization: authBearer,
-                "Content-Type": "application/json",
-                Prefer: "return=representation",
-              },
-              body: JSON.stringify({
-                payment_status: "paid",
-                status: "confirmed",
-                payment_id: cleanRazorpayPaymentId,
-              }),
-            },
-          );
-
-          if (updateRes.ok) {
-            const updatedRows = (await updateRes.json()) as unknown[];
-            if (Array.isArray(updatedRows) && updatedRows.length > 0) {
-              dbUpdated = true;
-            }
-          } else {
-            const errText = await updateRes.text();
-            console.error("Failed to update order status in Supabase fallback:", errText);
-          }
-        }
-      } catch (dbErr) {
-        console.error("Database connection error during payment confirmation:", dbErr);
-      }
-    }
-  }
-
-  return jsonResponse({
-    success: true,
-    verified: true,
-    db_updated: dbUpdated,
-    message: dbUpdated
-      ? "Payment successfully verified and confirmed in database."
-      : "Payment cryptographically verified. Client finalization required.",
-    payment_id: cleanRazorpayPaymentId,
+    if (saveError || saved !== true) return fail("Check your orders before paying again.", 503);
+    return confirmed();
   });
 }

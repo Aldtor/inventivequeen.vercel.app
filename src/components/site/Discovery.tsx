@@ -9,6 +9,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { SaveDesign } from "./SavedDesigns";
 import { useProducts } from "@/lib/cms-products";
 import { getProductPricing } from "@/lib/product-display";
 import { parsePrice } from "@/lib/cart";
@@ -318,22 +319,25 @@ export function CatalogStatus({ types }: { types?: DesignExample["type"][] }) {
             {examples
               .filter((idea) => types.includes(idea.type))
               .map((idea) => (
-                <QueenieGuide key={idea.name} example={idea}>
-                  <button className="group w-[calc(50%-0.5rem)] max-w-72 text-left">
-                    <div className="aspect-square overflow-hidden rounded-3xl bg-secondary">
-                      <img
-                        className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        src={idea.image}
-                        alt=""
-                        loading="lazy"
-                      />
-                    </div>
-                    <span className="mt-3 flex items-center justify-between gap-2 font-bold text-sm sm:text-base">
-                      {idea.name}
-                      <ArrowRight className="size-4 shrink-0" />
-                    </span>
-                  </button>
-                </QueenieGuide>
+                <div key={idea.name} className="design-tile w-[calc(50%-0.5rem)] max-w-72">
+                  <SaveDesign design={{ name: idea.name, image: idea.image }} />
+                  <QueenieGuide example={idea}>
+                    <button className="group w-full text-left">
+                      <div className="aspect-square overflow-hidden rounded-3xl bg-secondary">
+                        <img
+                          className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          src={idea.image}
+                          alt=""
+                          loading="lazy"
+                        />
+                      </div>
+                      <span className="mt-3 flex items-center justify-between gap-2 font-bold text-sm sm:text-base">
+                        {idea.name}
+                        <ArrowRight className="size-4 shrink-0" />
+                      </span>
+                    </button>
+                  </QueenieGuide>
+                </div>
               ))}
           </div>
         </>
