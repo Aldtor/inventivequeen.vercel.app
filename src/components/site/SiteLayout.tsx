@@ -20,6 +20,7 @@ import {
 import { addToCart, getCartCount, parsePrice } from "@/lib/cart";
 import { useAuth } from "@/lib/auth";
 import { useStoreSettings } from "@/lib/store-settings";
+import { reveal, useShopMotion } from "@/hooks/use-shop-motion";
 import { SavedDesigns, SaveDesign } from "./SavedDesigns";
 import { CookieConsent } from "./CookieConsent";
 import { collections, INSTAGRAM_URL } from "@/lib/collections";
@@ -71,6 +72,21 @@ export function Brand() {
       <StitchIcon name="logo" size={44} />
       <span>Inventive Queen</span>
     </Link>
+  );
+}
+
+function ScrollThread() {
+  return (
+    <div className="scroll-thread" aria-hidden="true">
+      <div>
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+          <circle cx="10" cy="10" r="9" fill="#c66a9f" stroke="#fff5fc" />
+          <g stroke="#ffe0ee" strokeWidth="1.2" strokeLinecap="round">
+            <path d="M3 10Q7 10 11 3M4 13Q10 12 14 4M6 16Q11 14 13 10M11 9Q13 12 17 12M10 12Q12 15 15 15M4 6Q6 6 8 8" />
+          </g>
+        </svg>
+      </div>
+    </div>
   );
 }
 
@@ -147,6 +163,7 @@ function Header() {
           );
         }}
       >
+        <ScrollThread />
         <Brand />
         <nav aria-label="Main navigation">
           <Link to="/" activeOptions={{ exact: true }}>
@@ -331,9 +348,10 @@ function Footer() {
 }
 
 export function SiteLayout({ children }: { children: ReactNode }) {
+  const root = useShopMotion();
   const page = useLocation({ select: (location) => location.pathname.split("/")[1] || "home" });
   return (
-    <div className="storefront min-h-screen" data-page={page}>
+    <div ref={root} className="storefront min-h-screen" data-page={page}>
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
@@ -426,7 +444,10 @@ export function PriceCard({
   };
 
   return (
-    <article className="product-tile group overflow-hidden img-hover-zoom flex flex-col justify-between transition-all duration-300 hover:shadow-xl relative rounded-[2rem]">
+    <article
+      ref={reveal}
+      className="product-tile group overflow-hidden img-hover-zoom flex flex-col justify-between transition-all duration-300 hover:shadow-xl relative rounded-[2rem]"
+    >
       <SaveDesign design={{ id: productId, name, image }} />
       <Link
         to="/product/$productId"
@@ -514,7 +535,7 @@ export function PriceCard({
 export function OrderCta({ title, text }: { title: string; text: string }) {
   return (
     <section className="mx-auto mt-20 max-w-3xl px-4 text-center">
-      <div className="queenie-invite">
+      <div ref={reveal} className="queenie-invite">
         <StitchIcon name="bow" className="ribbon-pin" size={62} />
         <Queenie pose="make" />
         <div>

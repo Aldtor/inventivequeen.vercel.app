@@ -1,4 +1,5 @@
 import { Charm, QueenieScene, StitchIcon } from "@/components/site/Atelier";
+import { reveal } from "@/hooks/use-shop-motion";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 
@@ -57,7 +58,7 @@ function HowToOrderPage() {
       <section className="mx-auto grid max-w-5xl gap-8 px-4 py-10 md:grid-cols-2 md:items-center">
         <ol className="space-y-6">
           {steps.map(([icon, title, body], i) => (
-            <li key={title} className="flex gap-4">
+            <li ref={reveal} key={title} className="flex gap-4">
               <Charm name={icon} />
               <div>
                 <h2 className="shop-serif text-2xl">
@@ -68,7 +69,10 @@ function HowToOrderPage() {
             </li>
           ))}
         </ol>
-        <div className="mx-auto w-full max-w-md overflow-hidden rounded-[2rem] bg-[#f7ebf7] text-center">
+        <div
+          ref={reveal}
+          className="mx-auto w-full max-w-md overflow-hidden rounded-[2rem] bg-[#f7ebf7] text-center"
+        >
           <QueenieScene pose="gift" />
           <div className="px-4 py-6 sm:px-8">
             <h2 className="shop-serif text-2xl">A gift made just for you</h2>

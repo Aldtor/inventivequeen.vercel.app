@@ -1,4 +1,5 @@
 import { Charm, StitchIcon } from "@/components/site/Atelier";
+import { reveal } from "@/hooks/use-shop-motion";
 import { createFileRoute } from "@tanstack/react-router";
 import { Heart } from "lucide-react";
 
@@ -64,7 +65,7 @@ function AboutPage() {
       {/* Story section */}
       <section className="mx-auto max-w-6xl px-4 py-16">
         <div className="grid items-center gap-6 md:grid-cols-2 lg:gap-12">
-          <div className="liquid-glass mx-auto max-w-md p-3">
+          <div ref={reveal} className="liquid-glass mx-auto max-w-md p-3">
             <img
               src={dolls}
               alt="A collection of handmade crochet dolls"
@@ -73,7 +74,7 @@ function AboutPage() {
               className="aspect-square w-full rounded-3xl object-cover"
             />
           </div>
-          <div className="space-y-6">
+          <div ref={reveal} className="space-y-6">
             <p className="text-base leading-relaxed text-muted-foreground lg:text-lg">
               Inventive Queen started with a love for crochet and a belief that the best gifts are
               the ones made just for you. What began as a hobby quickly turned into a small shop
@@ -104,7 +105,7 @@ function AboutPage() {
           </h2>
           <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {VALUES.map((item) => (
-              <div key={item.title} className="liquid-glass hover-lift p-6">
+              <div ref={reveal} key={item.title} className="liquid-glass hover-lift p-6">
                 <Charm name={item.icon} />
                 <h3 className="mt-4 font-display text-lg font-bold">{item.title}</h3>
                 <p className="mt-2 text-sm text-muted-foreground">{item.text}</p>

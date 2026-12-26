@@ -1,0 +1,326 @@
+/* The thread is purely decorative. All content is visible before hydration. */
+.scroll-thread {
+  display: none;
+  position: absolute;
+  inset: auto 24px -9px;
+  height: 18px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.scroll-thread > div {
+  position: relative;
+  margin-inline: 9px;
+  height: 100%;
+  transform: translateX(var(--unwind, -100%));
+}
+.scroll-thread > div::before {
+  content: "";
+  position: absolute;
+  inset: 8px 0 auto;
+  height: 2.5px;
+  background:
+    repeating-linear-gradient(110deg, #fff6 0 1px, transparent 1px 4px),
+    linear-gradient(90deg, #9975c4, #d674a2);
+  border-radius: 4px;
+}
+.scroll-thread svg {
+  position: absolute;
+  right: -8px;
+  top: 1px;
+  transform: rotate(var(--turn, 0turn));
+}
+.shop-hero h1 em {
+  position: relative;
+  display: inline-block;
+}
+.love-thread {
+  position: absolute;
+  width: 64%;
+  left: 36%;
+  bottom: -0.22em;
+  color: #d679a6;
+  pointer-events: none;
+}
+.crown-glints {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.crown-glints i {
+  position: absolute;
+  width: clamp(12px, 1.65vw, 28px);
+  aspect-ratio: 0.82;
+  top: 17%;
+  left: 56%;
+  background: #fff9dd;
+  clip-path: polygon(
+    50% 0,
+    61% 32%,
+    71% 42%,
+    100% 50%,
+    69% 59%,
+    59% 70%,
+    50% 100%,
+    40% 68%,
+    31% 59%,
+    0 50%,
+    31% 41%,
+    41% 31%
+  );
+}
+.crown-glints i:nth-child(2) {
+  left: 69.7%;
+  top: 5%;
+  width: clamp(9px, 1.1vw, 19px);
+}
+.crown-glints i:nth-child(3) {
+  left: 81.5%;
+  top: 34%;
+  width: clamp(15px, 2vw, 32px);
+}
+.gallery-photo {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  cursor: zoom-in;
+  touch-action: pan-y pinch-zoom;
+}
+.gallery-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gallery-photo:focus-visible {
+  outline: 3px solid var(--grape);
+  outline-offset: -6px;
+}
+
+/* Keep scroll native. Movement follows the page, without changing its height. */
+@media (prefers-reduced-motion: no-preference) {
+  @media (min-height: 501px) {
+    .scroll-thread {
+      display: block;
+    }
+  }
+  .hero-picture > img,
+  .crown-glints {
+    transform-origin: 70% 96%;
+    transform: scale(calc(1 + var(--depth, 0) * 0.055));
+  }
+  .hero-copy {
+    translate: 0 calc(var(--depth, 0) * -22px);
+  }
+  .meet {
+    translate: 0 calc(var(--depth, 0) * 20px);
+  }
+  .hero-wave {
+    width: 112%;
+    left: -6%;
+    transform: translateX(calc(var(--depth, 0) * 5%));
+  }
+  .hero-copy > *,
+  .page-intro > *,
+  .product-showcase > * {
+    animation: shop-intro 660ms var(--ease) backwards;
+  }
+  .hero-copy > :nth-child(2),
+  .page-intro > :nth-child(2),
+  .product-showcase > :nth-child(2) {
+    animation-delay: 70ms;
+  }
+  .hero-description,
+  .page-intro > p {
+    animation-delay: 135ms;
+  }
+  .hero-actions {
+    animation-delay: 200ms;
+  }
+  .love-thread path,
+  .meet path {
+    stroke-dasharray: 1;
+    animation: draw-thread 740ms ease-in-out 350ms backwards;
+  }
+  .meet path {
+    animation-delay: 650ms;
+  }
+  .meet path + path {
+    animation-duration: 160ms;
+    animation-delay: 1340ms;
+  }
+  .love-mark {
+    animation: heart-beat 700ms ease-out 850ms;
+  }
+  .crown-glints i {
+    animation: twinkle 1.7s ease-in-out 310ms 2;
+  }
+  .crown-glints i:nth-child(2) {
+    animation-delay: 570ms;
+  }
+  .crown-glints i:nth-child(3) {
+    animation-delay: 790ms;
+  }
+  [data-arrive] {
+    animation: shop-arrive 640ms var(--ease) var(--arrival-delay, 0ms) backwards;
+  }
+  [data-arrive]:focus-within {
+    opacity: 1 !important;
+    translate: none !important;
+  }
+  [data-arrive] > .crochet-charm,
+  [data-arrive] > .ribbon-pin {
+    animation: bow-swing 810ms ease-out var(--arrival-delay, 0ms);
+  }
+  .queenie-invite[data-arrive] > .queenie {
+    animation: queenie-hello 860ms var(--ease) 90ms;
+  }
+  .save-design {
+    position: relative;
+  }
+  .save-design[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    width: 4px;
+    height: 4px;
+    top: calc(50% - 2px);
+    left: calc(50% - 2px);
+    pointer-events: none;
+    border-radius: 50%;
+    box-shadow:
+      0 -22px #cd578e,
+      19px -11px #edb05f,
+      19px 11px #b479cb,
+      0 22px #d6568a,
+      -19px 11px #edb05f,
+      -19px -11px #ad77c1;
+    animation: heart-burst 520ms var(--ease) both;
+  }
+  .shop-actions span {
+    animation: heart-beat 410ms var(--ease);
+  }
+  .shop-results > a,
+  .shop-results > button {
+    animation: shop-intro 280ms var(--ease);
+  }
+  .collection-tile h3 {
+    transition:
+      translate 350ms var(--ease),
+      background-color 350ms;
+  }
+  .gallery-photo {
+    transition: scale 600ms var(--ease);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .gallery-photo:hover {
+      scale: 1.045;
+    }
+    .collection-tile:hover h3 {
+      translate: 0 -5px;
+      background-color: #fffd;
+    }
+    .featured-link:hover .stitch-icon,
+    .shop-hero .kicker:hover .stitch-icon {
+      animation: bow-swing 700ms ease-out;
+    }
+  }
+}
+
+@keyframes shop-intro {
+  from {
+    opacity: 0.48;
+    translate: 0 12px;
+  }
+}
+@keyframes shop-arrive {
+  from {
+    opacity: 0.2;
+    translate: 0 24px;
+  }
+}
+@keyframes draw-thread {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  36% {
+    opacity: 0.36;
+    transform: scale(0.55) rotate(-16deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.2) rotate(8deg);
+  }
+}
+@keyframes heart-beat {
+  0%,
+  100% {
+    scale: 1;
+  }
+  26% {
+    scale: 1.22;
+  }
+  48% {
+    scale: 0.95;
+  }
+  68% {
+    scale: 1.09;
+  }
+}
+@keyframes heart-burst {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.32) rotate(21deg);
+  }
+}
+@keyframes bow-swing {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  30% {
+    rotate: -13deg;
+  }
+  58% {
+    rotate: 7deg;
+  }
+  82% {
+    rotate: -3deg;
+  }
+}
+@keyframes queenie-hello {
+  0% {
+    translate: 0 14px;
+    rotate: -4deg;
+  }
+  44% {
+    translate: 0 -8px;
+    rotate: 3deg;
+  }
+  75% {
+    translate: 0 2px;
+    rotate: -1deg;
+  }
+  100% {
+    translate: none;
+    rotate: none;
+  }
+}

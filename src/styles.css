@@ -5,6 +5,7 @@
 @import "./shop-pages.css";
 @import "./cms.css";
 @import "./atelier.css";
+@import "./motion.css";
 
 @custom-variant dark (&:is(.dark *));
 

@@ -8,6 +8,7 @@ import bookmarkPoster from "@/assets/videos/bookmark.webp";
 import { examples, collections, INSTAGRAM_URL } from "@/lib/collections";
 import { ShopSearch, QueenieGuide } from "@/components/site/Discovery";
 import { useProducts } from "@/lib/cms-products";
+import { reveal } from "@/hooks/use-shop-motion";
 import { useReviews } from "@/lib/cms-reviews";
 import { getProductPricing } from "@/lib/product-display";
 import queenie from "@/assets/queenie.webp";
@@ -50,6 +51,11 @@ function Hero() {
           src={queenie}
           alt="Queenie, a cream crochet bunny in a lilac dress with a tiny gold crown and a daisy"
         />
+        <div className="crown-glints" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </div>
         <QueenieGuide>
           <button className="meet" aria-label="Meet Queenie, your custom order guide">
             <span>Meet Queenie!</span>
@@ -62,7 +68,8 @@ function Hero() {
               strokeLinecap="round"
               strokeLinejoin="round"
             >
-              <path d="M80 4Q76 32 53 23C29 12 57 -2 57 16Q58 43 6 39M17 29 5 39l12 10" />
+              <path pathLength="1" d="M80 4Q76 32 53 23C29 12 57 -2 57 16Q58 43 6 39" />
+              <path pathLength="1" d="M17 29 5 39l12 10" />
             </svg>
           </button>
         </QueenieGuide>
@@ -74,7 +81,18 @@ function Hero() {
         <h1 id="hero-title">
           Little stitches,
           <br />
-          <em>big love.</em>
+          <em>
+            big love.
+            <svg className="love-thread" viewBox="0 0 220 24" fill="none" aria-hidden="true">
+              <path
+                pathLength="1"
+                d="M3 18C43 5 119 6 156 12S188 4 181 4C169 4 179 23 216 6"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeLinecap="round"
+              />
+            </svg>
+          </em>
           <StitchIcon name="heart" filled className="love-mark" />
         </h1>
         <p className="hero-description">
@@ -113,7 +131,7 @@ function Home() {
       <Hero />
       {spotlight && (
         <section id="collections" aria-label="From the studio" className="home-section">
-          <article className="design-tile featured-piece">
+          <article ref={reveal} className="design-tile featured-piece">
             <SaveDesign
               design={{
                 id: spotlight.id,
@@ -164,7 +182,7 @@ function Home() {
           </div>
           <div className="collection-grid">
             {products.slice(0, 8).map((p) => (
-              <div key={p.id} className="design-tile">
+              <div ref={reveal} key={p.id} className="design-tile">
                 <SaveDesign design={{ id: p.id, name: p.name, image: p.images[0] || logo }} />
                 <Link
                   className="studio-product"
@@ -209,6 +227,7 @@ function Home() {
           {collections.map((c) => (
             <Link
               key={c.type}
+              ref={reveal}
               to={c.to}
               search={c.to === "/characters" ? { type: c.type } : {}}
               className="collection-tile"
@@ -224,19 +243,19 @@ function Home() {
         </div>
       </section>
       <div className="benefits">
-        <span>
+        <span ref={reveal}>
           <Charm name="yarn" />
           Hand-stitched to order
         </span>
-        <span>
+        <span ref={reveal}>
           <Charm name="love" />
           Personalised for you
         </span>
-        <span>
+        <span ref={reveal}>
           <Charm name="gift" />
           Gift wrapping
         </span>
-        <span>
+        <span ref={reveal}>
           <Charm name="delivery" />
           Pan-India delivery
         </span>
@@ -254,7 +273,7 @@ function Home() {
           <p>Save a favourite or choose a design to personalise with Queenie.</p>
           <div className="collection-grid">
             {examples.slice(1, 5).map((idea) => (
-              <div key={idea.name} className="design-tile">
+              <div ref={reveal} key={idea.name} className="design-tile">
                 <SaveDesign design={{ name: idea.name, image: idea.image }} />
                 <QueenieGuide example={idea}>
                   <button className="studio-product group w-full text-left">
@@ -273,7 +292,7 @@ function Home() {
         </section>
       )}
       <section className="home-section studio">
-        <div>
+        <div ref={reveal}>
           <p className="kicker">
             <StitchIcon name="yarn" size={32} /> Behind the scenes
           </p>
@@ -286,6 +305,7 @@ function Home() {
           </a>
         </div>
         <video
+          ref={reveal}
           aria-label="Peacock bookmark"
           controls
           muted
@@ -295,6 +315,7 @@ function Home() {
           src={videoBookmark}
         />
         <video
+          ref={reveal}
           aria-label="Crochet teddy bear"
           controls
           muted
@@ -314,7 +335,7 @@ function Home() {
           </div>
           <div className="love-notes">
             {(featured.length > 0 ? featured : approvedReviews).slice(0, 3).map((r) => (
-              <figure key={r.id}>
+              <figure ref={reveal} key={r.id}>
                 <div aria-label={r.rating + " stars"} className="flex gap-1 text-amber-600">
                   {[1, 2, 3, 4, 5]
                     .filter((n) => n <= r.rating)

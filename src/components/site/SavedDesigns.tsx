@@ -100,7 +100,7 @@ export function SavedDesigns() {
       <DialogTrigger asChild>
         <button aria-label="Saved designs">
           <StitchIcon name="heart" filled />
-          <span>{saved.length}</span>
+          <span key={saved.length}>{saved.length}</span>
         </button>
       </DialogTrigger>
       <DialogContent className="shop-dialog saved-dialog">

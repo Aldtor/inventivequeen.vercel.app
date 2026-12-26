@@ -31,6 +31,9 @@ import { INSTAGRAM_URL, SiteLayout } from "@/components/site/SiteLayout";
 import type { Product, ProductType } from "@/lib/products";
 import { CatalogStatus } from "@/components/site/Discovery";
 import { SaveDesign } from "@/components/site/SavedDesigns";
+import { ProductPhoto } from "@/components/site/ProductPhoto";
+import logo from "@/assets/logo.png";
+import { reveal } from "@/hooks/use-shop-motion";
 import { useProducts } from "@/lib/cms-products";
 import { addToCart, parsePrice } from "@/lib/cart";
 import { useReviews } from "@/lib/cms-reviews";
@@ -348,7 +351,10 @@ function ProductDetailsPage() {
     );
   }
 
-  const currentImage = images[activeImageIndex] || images[0];
+  const currentImage = images[activeImageIndex] || images[0] || logo;
+  function stepPhoto(step: number) {
+    setActiveImageIndex((index) => (index + step + images.length) % images.length);
+  }
 
   return (
     <SiteLayout>
@@ -429,11 +435,12 @@ function ProductDetailsPage() {
                   ) : null}
 
                   {/* Main Display Image */}
-                  <img
+                  <ProductPhoto
+                    key={product.id}
                     src={currentImage}
-                    alt={product.name}
-                    className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-105 cursor-zoom-in"
-                    onClick={() => setIsZoomOpen(true)}
+                    name={product.name}
+                    onZoom={() => setIsZoomOpen(true)}
+                    onStep={images.length > 1 ? stepPhoto : undefined}
                   />
 
                   {/* Hover Shine */}
@@ -456,7 +463,7 @@ function ProductDetailsPage() {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setActiveImageIndex((prev) => (prev > 0 ? prev - 1 : images.length - 1));
+                          stepPhoto(-1);
                         }}
                         className="absolute left-4 top-1/2 -translate-y-1/2 z-20 flex size-10 items-center justify-center rounded-full bg-white/80 text-foreground shadow-lg backdrop-blur-md transition-all hover:bg-white hover:scale-110 active:scale-95 cursor-pointer"
                         title="Previous photo"
@@ -467,7 +474,7 @@ function ProductDetailsPage() {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setActiveImageIndex((prev) => (prev < images.length - 1 ? prev + 1 : 0));
+                          stepPhoto(1);
                         }}
                         className="absolute right-4 top-1/2 -translate-y-1/2 z-20 flex size-10 items-center justify-center rounded-full bg-white/80 text-foreground shadow-lg backdrop-blur-md transition-all hover:bg-white hover:scale-110 active:scale-95 cursor-pointer"
                         title="Next photo"
@@ -487,6 +494,7 @@ function ProductDetailsPage() {
                       key={idx}
                       type="button"
                       onClick={() => setActiveImageIndex(idx)}
+                      aria-pressed={activeImageIndex === idx}
                       className={`relative flex-shrink-0 size-20 sm:size-24 rounded-2xl overflow-hidden p-1 transition-all cursor-pointer ${
                         activeImageIndex === idx
                           ? "ring-3 ring-primary shadow-lg scale-105 bg-primary/10"
@@ -500,7 +508,10 @@ function ProductDetailsPage() {
                       />
                     </button>
                   ))}
-                  <div className="ml-auto text-xs font-bold text-muted-foreground px-2">
+                  <div
+                    aria-live="polite"
+                    className="ml-auto text-xs font-bold text-muted-foreground px-2"
+                  >
                     {activeImageIndex + 1} of {images.length} photos
                   </div>
                 </div>
@@ -579,7 +590,7 @@ function ProductDetailsPage() {
                   onClick={() => {
                     setActiveTab("reviews");
                     const tabsEl = document.getElementById("product-tabs");
-                    if (tabsEl) tabsEl.scrollIntoView({ behavior: "smooth" });
+                    tabsEl?.scrollIntoView();
                   }}
                   className="text-xs font-semibold text-lilac-deep hover:underline cursor-pointer"
                 >
@@ -755,7 +766,11 @@ function ProductDetailsPage() {
         </section>
 
         {/* ── Product Information Tabs ── */}
-        <section id="product-tabs" className="mx-auto max-w-7xl px-4 py-12 scroll-mt-2">
+        <section
+          ref={reveal}
+          id="product-tabs"
+          className="mx-auto max-w-7xl px-4 py-12 scroll-mt-2"
+        >
           <div className="liquid-glass rounded-3xl p-6 sm:p-8 shadow-xl border border-white/60">
             {/* Tab Navigation */}
             <div className="detail-options flex flex-wrap items-center gap-2 border-b pb-4">

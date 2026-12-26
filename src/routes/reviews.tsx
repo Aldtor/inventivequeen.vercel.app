@@ -1,4 +1,5 @@
 import { StitchIcon } from "@/components/site/Atelier";
+import { reveal } from "@/hooks/use-shop-motion";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Star } from "lucide-react";
@@ -88,6 +89,7 @@ function ReviewsPage() {
               {filtered.map((t) => (
                 <div
                   key={t.id}
+                  ref={reveal}
                   className="liquid-glass rounded-3xl p-6 border border-white/60 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow"
                 >
                   <div className="space-y-3">
