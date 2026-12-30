@@ -18,11 +18,11 @@ export const Route = createFileRoute("/faq")({
   component: FaqPage,
   head: () => ({
     meta: [
-      { title: "FAQ — Inventive Queen" },
+      { title: "Crochet Orders, Pricing & Delivery FAQs | Inventive Queen India" },
       {
         name: "description",
         content:
-          "Answers to common questions about custom crochet orders, sizing, shipping, payment and turnaround time at Inventive Queen.",
+          "Find answers about handmade crochet products, custom doll and bouquet orders, pricing, payment, delivery and shipping across India at Inventive Queen.",
       },
       { property: "og:title", content: "FAQ — Inventive Queen" },
       {
