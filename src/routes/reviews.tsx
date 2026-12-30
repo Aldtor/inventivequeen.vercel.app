@@ -10,11 +10,11 @@ export const Route = createFileRoute("/reviews")({
   component: ReviewsPage,
   head: () => ({
     meta: [
-      { title: "Customer Reviews & Stories — Inventive Queen" },
+      { title: "Customer Reviews | Handmade Crochet Gifts India — Inventive Queen" },
       {
         name: "description",
         content:
-          "Read real customer reviews and unboxing experiences for custom handmade crochet dolls and flowers.",
+          "Read customer reviews and experiences with handmade crochet dolls, plushies, flower bouquets and gifts from Inventive Queen.",
       },
     ],
   }),
