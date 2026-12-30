@@ -19,11 +19,11 @@ export const Route = createFileRoute("/contact")({
   component: ContactPage,
   head: () => ({
     meta: [
-      { title: "Contact — Inventive Queen" },
+      { title: "Contact Inventive Queen | Custom Crochet Orders India" },
       {
         name: "description",
         content:
-          "Get in touch with Inventive Queen for custom crochet orders, questions and collaborations.",
+          "Contact Inventive Queen for handmade crochet doll, plushie, flower bouquet and personalised gift orders with delivery across India.",
       },
       { property: "og:title", content: "Contact — Inventive Queen" },
       {
