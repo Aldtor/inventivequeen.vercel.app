@@ -24,10 +24,10 @@ export const Route = createFileRoute("/dolls")({
         content:
           "Shop handmade crochet dolls in India from Inventive Queen. Custom mini, regular, seated and chunky amigurumi dolls, personalised with your choice of hair, outfits and colours.",
       },
-      { property: "og:title", content: "Crochet Doll Pricelist — Inventive Queen" },
+      { property: "og:title", content: "Handmade Crochet Dolls India — Inventive Queen" },
       {
         property: "og:description",
-        content: "Mini, regular, seated and chunky handmade crochet dolls made to order.",
+        content: "Custom handmade crochet dolls and amigurumi keepsakes, personalised and delivered across India.",
       },
       { property: "og:type", content: "product" },
       { property: "og:url", content: "/dolls" },
