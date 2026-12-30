@@ -26,10 +26,10 @@ export const Route = createFileRoute("/characters")({
         content:
           "Discover handmade crochet plushies, amigurumi animals, custom character dolls and crochet keychains from Inventive Queen, with delivery across India.",
       },
-      { property: "og:title", content: "Characters & Plushies — Inventive Queen" },
+      { property: "og:title", content: "Crochet Plushies & Keychains India — Inventive Queen" },
       {
         property: "og:description",
-        content: "Crochet animals, mascots and plushies made to order in any size.",
+        content: "Handmade crochet plushies, amigurumi animals, character dolls and keychains, delivered across India.",
       },
       { property: "og:type", content: "product" },
       { property: "og:url", content: "/characters" },
