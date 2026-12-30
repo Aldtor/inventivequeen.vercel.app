@@ -21,3 +21,5 @@ Allow: /
 Disallow: /admin
 Disallow: /api/
 Disallow: /reset-password
+
+Sitemap: https://inventivequeen.vercel.app/sitemap.xml
