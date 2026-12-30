@@ -86,7 +86,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "Inventive Queen makes custom crochet dolls, plushies and everlasting flowers, handmade to order.",
+          "Shop handmade crochet gifts across India from Inventive Queen: custom crochet dolls, amigurumi plushies, everlasting flower bouquets and personalised keepsakes, made to order.",
       },
       { name: "author", content: "Inventive Queen" },
       { name: "google-site-verification", content: "prNZtys9kFaCZaTE1DrrugEEJnzuXtnK8OWvsEbJwjs" },
