@@ -26,11 +26,11 @@ export const Route = createFileRoute("/")({
         content:
           "Shop handmade crochet products from Inventive Queen, India. Custom crochet dolls, amigurumi plushies, crochet flower bouquets and thoughtful handmade gifts, delivered across India.",
       },
-      { property: "og:title", content: "Inventive Queen — Handmade Crochet Dolls & Flowers" },
+      { property: "og:title", content: "Inventive Queen India | Handmade Crochet Gifts, Dolls & Flowers" },
       {
         property: "og:description",
         content:
-          "Custom amigurumi dolls, plushies and everlasting crochet bouquets, made to order.",
+          "Shop handmade crochet dolls, amigurumi plushies and everlasting crochet flower bouquets, made to order and delivered across India.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "/" },
@@ -77,7 +77,7 @@ function Hero() {
           <StitchIcon name="daisy" size={27} /> Handmade in India
         </p>
         <h1 id="hero-title">
-          Little stitches,
+          Handmade crochet gifts,
           <br />
           <em>
             big love.
@@ -94,8 +94,7 @@ function Hero() {
           <StitchIcon name="heart" filled className="love-mark" />
         </h1>
         <p className="hero-description">
-          Custom crochet dolls, cuddly plushies and flowers that never wilt. Made by hand, just for
-          you.
+          Discover handmade crochet dolls, cuddly plushies and flower bouquets that never wilt. Thoughtful gifts, made by hand and delivered across India.
         </p>
         <div className="hero-actions">
           <a href="#collections" className="pill violet">
