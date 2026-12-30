@@ -18,11 +18,11 @@ export const Route = createFileRoute("/flowers")({
   component: FlowersPage,
   head: () => ({
     meta: [
-      { title: "Crochet Flower Pricelist — Inventive Queen" },
+      { title: "Crochet Flowers & Bouquets India | Inventive Queen" },
       {
         name: "description",
         content:
-          "Handmade crochet flowers and bouquets by Inventive Queen — tulips, roses, daisies and lavender that never wilt, wrapped with ribbon.",
+          "Buy handmade crochet flowers and everlasting bouquets in India from Inventive Queen. Explore crochet tulips, roses, daisies and lavender bouquets, beautifully wrapped for gifting.",
       },
       { property: "og:title", content: "Crochet Flowers — Inventive Queen" },
       {
