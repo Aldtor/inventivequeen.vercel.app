@@ -10,11 +10,11 @@ export const Route = createFileRoute("/how-to-order")({
   component: HowToOrderPage,
   head: () => ({
     meta: [
-      { title: "How to Order — Inventive Queen" },
+      { title: "How to Order Handmade Crochet Gifts Online India | Inventive Queen" },
       {
         name: "description",
         content:
-          "The full ordering process at Inventive Queen: pick a design from the pricelist, send a reference photo, then confirm details and shipping.",
+          "Learn how to order handmade crochet dolls, plushies, flower bouquets and personalised gifts from Inventive Queen, with delivery across India.",
       },
       { property: "og:title", content: "How to Order — Inventive Queen" },
       {
