@@ -18,11 +18,11 @@ export const Route = createFileRoute("/dolls")({
   component: DollsPage,
   head: () => ({
     meta: [
-      { title: "Crochet Doll Pricelist — Inventive Queen" },
+      { title: "Handmade Crochet Dolls India | Custom Amigurumi — Inventive Queen" },
       {
         name: "description",
         content:
-          "Pricelist for handmade crochet dolls by Inventive Queen: mini, regular, seated and chunky amigurumi dolls, all customizable.",
+          "Shop handmade crochet dolls in India from Inventive Queen. Custom mini, regular, seated and chunky amigurumi dolls, personalised with your choice of hair, outfits and colours.",
       },
       { property: "og:title", content: "Crochet Doll Pricelist — Inventive Queen" },
       {
