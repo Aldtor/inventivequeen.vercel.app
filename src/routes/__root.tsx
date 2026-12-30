@@ -82,7 +82,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Inventive Queen — Handmade Crochet Dolls & Flowers" },
+      { title: "Inventive Queen India | Handmade Crochet Gifts, Dolls & Flowers" },
       {
         name: "description",
         content:
