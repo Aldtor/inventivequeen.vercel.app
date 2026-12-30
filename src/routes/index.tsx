@@ -20,11 +20,11 @@ export const Route = createFileRoute("/")({
   component: Home,
   head: () => ({
     meta: [
-      { title: "Inventive Queen — Custom Crochet Dolls, Plushies & Flowers" },
+      { title: "Inventive Queen India | Handmade Crochet Dolls, Plushies & Flowers" },
       {
         name: "description",
         content:
-          "Inventive Queen makes handmade crochet dolls, amigurumi plushies and flowers that never wilt. Fully customizable from your reference photo.",
+          "Shop handmade crochet products from Inventive Queen, India. Custom crochet dolls, amigurumi plushies, crochet flower bouquets and thoughtful handmade gifts, delivered across India.",
       },
       { property: "og:title", content: "Inventive Queen — Handmade Crochet Dolls & Flowers" },
       {
