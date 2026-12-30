@@ -10,11 +10,11 @@ export const Route = createFileRoute("/about")({
   component: AboutPage,
   head: () => ({
     meta: [
-      { title: "About — Inventive Queen" },
+      { title: "About Inventive Queen | Handmade Crochet Brand India" },
       {
         name: "description",
         content:
-          "Meet the maker behind Inventive Queen. Handmade crochet dolls, plushies and flowers, stitched with love and made to order.",
+          "Meet the maker behind Inventive Queen, an Indian handmade crochet brand creating custom dolls, amigurumi plushies and everlasting flower bouquets, made to order and shipped across India.",
       },
       { property: "og:title", content: "About — Inventive Queen" },
       {
