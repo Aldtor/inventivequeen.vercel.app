@@ -20,11 +20,11 @@ export const Route = createFileRoute("/characters")({
     search["type"] === "plushie" || search["type"] === "keychain" ? { type: search["type"] } : {},
   head: () => ({
     meta: [
-      { title: "Characters & Plushies Pricelist — Inventive Queen" },
+      { title: "Crochet Plushies, Amigurumi & Keychains India | Inventive Queen" },
       {
         name: "description",
         content:
-          "Handmade crochet animals, mascots and character plushies by Inventive Queen, priced per inch and made from your reference photo.",
+          "Discover handmade crochet plushies, amigurumi animals, custom character dolls and crochet keychains from Inventive Queen, with delivery across India.",
       },
       { property: "og:title", content: "Characters & Plushies — Inventive Queen" },
       {
