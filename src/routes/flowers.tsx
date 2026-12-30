@@ -24,10 +24,10 @@ export const Route = createFileRoute("/flowers")({
         content:
           "Buy handmade crochet flowers and everlasting bouquets in India from Inventive Queen. Explore crochet tulips, roses, daisies and lavender bouquets, beautifully wrapped for gifting.",
       },
-      { property: "og:title", content: "Crochet Flowers — Inventive Queen" },
+      { property: "og:title", content: "Crochet Flowers & Bouquets India — Inventive Queen" },
       {
         property: "og:description",
-        content: "Everlasting crochet bouquets: tulips, roses, daisies and lavender.",
+        content: "Handmade crochet tulips, roses, daisies and everlasting bouquets for gifting across India.",
       },
       { property: "og:type", content: "product" },
       { property: "og:url", content: "/flowers" },
